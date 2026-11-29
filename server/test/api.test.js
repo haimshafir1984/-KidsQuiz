@@ -129,7 +129,7 @@ describe('הרשמה והתחברות', () => {
     assert.equal((await client().call('POST', '/api/auth/login', { identifier: 'blocked@example.com', password: 'secret123' })).status, 403)
 
     await c.call('POST', '/api/auth/register', student({ email: 'old@example.com', firstName: 'ישן' }))
-    await pool.query(`UPDATE users SET subscription_date = now() - interval '400 days' WHERE email = 'old@example.com'`)
+    await pool.query(`UPDATE users SET subscription_date = now() - interval '400 days', subscription_until = NULL WHERE email = 'old@example.com'`)
     const expired = await client().call('POST', '/api/auth/login', { identifier: 'old@example.com', password: 'secret123' })
     assert.equal(expired.status, 200)
     assert.equal(expired.body.user.subscription.valid, false)
@@ -1033,6 +1033,75 @@ describe('הגדרות האתר ותיקוני תוכן', () => {
   test('קובץ התיקונים האמיתי רץ בלי שגיאה', async () => {
     const summary = await applyContentPatch(pool)
     assert.ok(summary.expected > 300)
+  })
+})
+
+describe('הגדרות מנוי: ימי ניסיון ואורך מנוי', () => {
+  const URL_PATH = '/api/admin/subscription-settings'
+  const adminClient = async () => {
+    const admin = client()
+    await admin.call('POST', '/api/auth/login', { identifier: 'admin@example.com', password: 'admin-pass-123' })
+    return admin
+  }
+  const register = async email => {
+    const user = client()
+    const response = await user.call('POST', '/api/auth/register', student({ email, firstName: 'ניסיון', lastName: email.split('@')[0] }))
+    assert.equal(response.status, 200)
+    return { user, body: response.body.user }
+  }
+  after(() => pool.query("DELETE FROM site_settings WHERE key = 'subscription'"))
+
+  test('ברירת מחדל לפי השרת, ורק מנהל קורא ומשנה', async () => {
+    const guest = client()
+    assert.equal((await guest.call('GET', URL_PATH)).status, 401)
+    const { user } = await register('sub-guard@example.com')
+    assert.equal((await user.call('PUT', URL_PATH, { trialDays: 999, subscriptionDays: 30 })).status, 403)
+
+    const admin = await adminClient()
+    const initial = await admin.call('GET', URL_PATH)
+    assert.deepEqual(initial.body.settings, { trialDays: config.trialDays, subscriptionDays: 30 })
+    for (const body of [{ trialDays: -1, subscriptionDays: 30 }, { trialDays: 1.5, subscriptionDays: 30 }, { trialDays: 7, subscriptionDays: 0 }, { trialDays: '7', subscriptionDays: 30 }, { trialDays: 7 }]) {
+      assert.equal((await admin.call('PUT', URL_PATH, body)).status, 400, JSON.stringify(body))
+    }
+    // ההגדרה לא נחשפת בקריאה הציבורית
+    assert.equal(JSON.stringify((await guest.call('GET', '/api/site')).body).includes('trialDays'), false)
+  })
+
+  test('שינוי ברירת המחדל חל על נרשמים חדשים בלבד', async () => {
+    const admin = await adminClient()
+    await admin.call('PUT', URL_PATH, { trialDays: 14, subscriptionDays: 90 })
+    const first = await register('sub-14@example.com')
+    assert.equal(first.body.subscription.daysLeft, 14)
+
+    // נרשם ישן, שנשמר בלי תאריך סיום
+    const legacy = await register('sub-legacy@example.com')
+    await pool.query('UPDATE users SET subscription_until = NULL WHERE id = $1', [legacy.body.id])
+
+    const saved = await admin.call('PUT', URL_PATH, { trialDays: 3, subscriptionDays: 90 })
+    assert.deepEqual(saved.body.settings, { trialDays: 3, subscriptionDays: 90 })
+    assert.equal((await first.user.call('GET', '/api/auth/me')).body.user.subscription.daysLeft, 14)
+    assert.equal((await legacy.user.call('GET', '/api/auth/me')).body.user.subscription.daysLeft, config.trialDays)
+    assert.equal((await register('sub-3@example.com')).body.subscription.daysLeft, 3)
+  })
+
+  test('בלי ימי ניסיון: אין גישה עד שהמנהל פותח, ורישום תשלום פותח', async () => {
+    const admin = await adminClient()
+    await admin.call('PUT', URL_PATH, { trialDays: 0, subscriptionDays: 30 })
+    const { user, body } = await register('sub-zero@example.com')
+    assert.equal(body.subscription.valid, false)
+    assert.equal(body.subscription.awaitingAccess, true)
+    assert.equal((await user.call('GET', '/api/questions')).status, 403)
+
+    await admin.call('POST', `/api/admin/users/${body.id}/payments`, {
+      requestId: '7b0c9c0e-5a3b-4d0e-9a44-2f7a3c1d9e10', method: 'cash', amountAgorot: 5000, durationDays: 45,
+    })
+    const after = (await user.call('GET', '/api/auth/me')).body.user.subscription
+    assert.deepEqual([after.valid, after.daysLeft, after.awaitingAccess], [true, 45, undefined])
+    assert.equal((await user.call('GET', '/api/questions')).status, 200)
+
+    // מנוי שהסתיים אינו "ממתין לפתיחה"
+    await admin.call('PATCH', `/api/admin/users/${body.id}`, { subscriptionStatus: 'expired' })
+    assert.equal((await user.call('GET', '/api/auth/me')).body.user.subscription.awaitingAccess, undefined)
   })
 })
 

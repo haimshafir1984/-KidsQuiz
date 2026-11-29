@@ -36,7 +36,7 @@ PUBLIC_URL=https://kidsquiz.flowsbiz.com
 ```
 SESSION_DAYS=30         # כמה ימים תלמיד נשאר מחובר
 ADMIN_SESSION_DAYS=7    # כמה ימים מנהל נשאר מחובר
-TRIAL_DAYS=180          # תקופת ניסיון בהרשמה. יוחלף בסטטוס מנוי כשיחובר תשלום
+TRIAL_DAYS=180          # ברירת מחדל בלבד; ימי הניסיון נקבעים בניהול. לא לשנות אחרי שיש נרשמים (ר' BILLING.md)
 TRUST_CLOUDFLARE_ONLY=true  # פעיל בפרודקשן מאז 25.11.2026 (אומת ב-/api/admin/diagnostics/client-ip): מאמין לכתובת הלקוח רק כשהחיבור מ-Cloudflare
 TURNSTILE_SECRET=...    # רק אחרי יצירת ווידג'ט Turnstile (ר' למטה). ריק = הרשמה בלי Turnstile
 ```

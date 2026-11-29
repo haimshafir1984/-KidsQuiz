@@ -7,12 +7,12 @@ const MANUAL_METHODS = ['bank_transfer', 'cash', 'check', 'other']
 const CUSTOM = 'custom'
 
 // תשלומים של תלמיד בפאנל הניהול: היסטוריה, ורישום ידני של תשלום שהתקבל (מאריך את המנוי)
-export default function PaymentsPanel({ userId, onChanged }) {
+export default function PaymentsPanel({ userId, defaultDays = 30, onChanged }) {
   const [plans, setPlans] = useState([])
   const [payments, setPayments] = useState([])
   const [planId, setPlanId] = useState(CUSTOM)
   const [amount, setAmount] = useState('')
-  const [days, setDays] = useState('30')
+  const [days, setDays] = useState(String(defaultDays))
   const [method, setMethod] = useState('bank_transfer')
   const [note, setNote] = useState('')
   // מזהה לרישום הנוכחי: לחיצה כפולה או ניסיון חוזר לא ירשמו את אותו תשלום פעמיים
@@ -33,6 +33,8 @@ export default function PaymentsPanel({ userId, onChanged }) {
       if (response.ok) setPlans(response.data.plans.filter(plan => plan.active))
     })
   }, [loadPayments])
+
+  useEffect(() => { setDays(String(defaultDays)) }, [defaultDays])
 
   function choosePlan(value) {
     setPlanId(value)

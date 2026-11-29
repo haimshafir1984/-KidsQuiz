@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ArrowDownWideNarrow, ArrowUpWideNarrow, ChevronLeft, ChevronRight, Download, Search, Users, BarChart3, ShieldCheck } from 'lucide-react'
 import { checkSubscription } from '../utils/db'
 import { API_ENABLED, api } from '../utils/api'
@@ -6,6 +6,8 @@ import { useDialogA11y } from '../components/shared/useDialogA11y'
 import ConfirmDialog from '../components/shared/ConfirmDialog'
 import PaymentsPanel from './admin/PaymentsPanel'
 import PlansManager from './admin/PlansManager'
+import SubscriptionDefaults from './admin/SubscriptionDefaults'
+import StudentAccessFields from './admin/StudentAccessFields'
 
 const COLUMNS = [
   { key: 'fullName', label: 'שם' },
@@ -50,6 +52,15 @@ export default function AdminUsers({ stats }) {
   const [sortDirection, setSortDirection] = useState('asc')
   const [selectedUserId, setSelectedUserId] = useState(null)
   const [page, setPage] = useState(1)
+  // ברירות המחדל למנוי (ימי ניסיון ואורך מנוי), רק באתר המקוון
+  const [subscriptionSettings, setSubscriptionSettings] = useState(null)
+
+  useEffect(() => {
+    if (!API_ENABLED) return
+    api.get('/admin/subscription-settings').then(response => {
+      if (response.ok) setSubscriptionSettings(response.data.settings)
+    })
+  }, [])
 
   const preparedStudents = useMemo(() => {
     return students.map(user => {
@@ -143,6 +154,12 @@ export default function AdminUsers({ stats }) {
     const remainingMs = user.valid ? user.daysLeft * 86400000 : 0
     const until = new Date(Date.now() + remainingMs + days * 86400000).toISOString()
     return updateUser(user.id, { subscriptionStatus: 'active', subscriptionUntil: until }, `המנוי הוארך ב-${days} ימים.`)
+  }
+
+  // תאריך סיום מדויק לתלמיד מסוים. תקופת ניסיון נשארת מסומנת כניסיון
+  function setSubscriptionEnd(user, until) {
+    const subscriptionStatus = user.subscription_status === 'trial' ? 'trial' : 'active'
+    return updateUser(user.id, { subscriptionStatus, subscriptionUntil: until }, `הגישה נקבעה עד ${formatDate(until)}.`)
   }
 
   // הורדת נתוני תלמיד כקובץ Excel (גיליונות: פרטים, מנוי, התקדמות, תוצאות)
@@ -250,6 +267,7 @@ export default function AdminUsers({ stats }) {
         />
       </section>
 
+      {API_ENABLED && <SubscriptionDefaults settings={subscriptionSettings} onSaved={setSubscriptionSettings} />}
       {API_ENABLED && <PlansManager />}
 
       <section className="edu-card p-0 overflow-hidden">
@@ -458,6 +476,12 @@ export default function AdminUsers({ stats }) {
                     סיום מנוי
                   </button>
                 </div>
+                <StudentAccessFields
+                  key={selectedUser.id}
+                  defaultDays={subscriptionSettings?.subscriptionDays ?? 30}
+                  onExtend={days => extendSubscription(selectedUser, days)}
+                  onSetEndDate={until => setSubscriptionEnd(selectedUser, until)}
+                />
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button
                     type="button"
@@ -487,7 +511,9 @@ export default function AdminUsers({ stats }) {
               </div>
             )}
 
-            {API_ENABLED && <PaymentsPanel key={selectedUser.id} userId={selectedUser.id} onChanged={reload} />}
+            {API_ENABLED && (
+              <PaymentsPanel key={selectedUser.id} userId={selectedUser.id} defaultDays={subscriptionSettings?.subscriptionDays} onChanged={reload} />
+            )}
 
             <div className="mt-6 space-y-3">
               {selectedUser.userResults.length === 0 ? (

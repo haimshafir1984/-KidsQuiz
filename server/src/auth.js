@@ -67,7 +67,10 @@ export function getSubscription(user) {
     : new Date(user.subscription_date).getTime() + config.trialDays * 86400000
   const daysLeft = Math.max(0, Math.ceil((until - Date.now()) / 86400000))
   const valid = daysLeft > 0
-  return { valid, status: valid ? user.subscription_status : 'expired', daysLeft }
+  // נרשם בלי ימי ניסיון שעוד לא נפתחה לו גישה (להבדיל ממנוי שהסתיים)
+  const awaitingAccess = !valid && user.subscription_status === 'trial' && Boolean(user.subscription_until)
+    && until - new Date(user.subscription_date).getTime() < 60000
+  return { valid, status: valid ? user.subscription_status : 'expired', daysLeft, ...(awaitingAccess ? { awaitingAccess } : {}) }
 }
 
 export function publicUser(user) {

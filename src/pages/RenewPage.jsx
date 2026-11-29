@@ -8,7 +8,9 @@ import { formatAgorot } from '../utils/money'
 // מסך חידוש מנוי (רק באתר המקוון): תלמיד שהמנוי שלו פג נשאר מחובר, בלי גישה לשאלות.
 // תשלום מקוון עדיין לא מחובר. כשיחובר, הוא יתווסף כאן
 export default function RenewPage() {
-  const { userDisplayName, logout, refreshUser } = useApp()
+  const { user: currentUser, userDisplayName, logout, refreshUser } = useApp()
+  // נרשם בלי ימי ניסיון שעוד לא נפתחה לו גישה: לא "המנוי הסתיים"
+  const awaiting = Boolean(currentUser?.subscription?.awaitingAccess)
   const [billing, setBilling] = useState({ plans: [], payments: [], error: null })
   const [checking, setChecking] = useState(false)
   const [stillExpired, setStillExpired] = useState(false)
@@ -34,16 +36,17 @@ export default function RenewPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6 text-right">
       <section className="edu-card">
-        <h1 className="text-3xl font-bold text-slate-950">המנוי הסתיים</h1>
+        <h1 className="text-3xl font-bold text-slate-950">{awaiting ? 'הגישה עדיין לא נפתחה' : 'המנוי הסתיים'}</h1>
         <p className="mt-3 text-lg leading-8 text-slate-700">
-          {userDisplayName ? `${userDisplayName}, ` : ''}תקופת המנוי שלכם הסתיימה. ההתקדמות והתוצאות שמורות ויחכו לכם.
+          {userDisplayName ? `${userDisplayName}, ` : ''}
+          {awaiting ? 'ההרשמה נקלטה. אפשר יהיה להתחיל לתרגל אחרי שתיפתח לכם גישה.' : 'תקופת המנוי שלכם הסתיימה. ההתקדמות והתוצאות שמורות ויחכו לכם.'}
         </p>
-        <p className="mt-2 text-lg font-semibold text-slate-900">לחידוש המנוי יש לפנות למנהל המערכת.</p>
+        <p className="mt-2 text-lg font-semibold text-slate-900">{awaiting ? 'לפתיחת הגישה' : 'לחידוש המנוי'} יש לפנות למנהל המערכת.</p>
 
         <div className="mt-5 flex flex-wrap gap-3">
           <button type="button" onClick={handleCheckAgain} disabled={checking} className="btn-primary">
             <RefreshCw className="h-5 w-5" aria-hidden="true" />
-            {checking ? 'בודקים...' : 'כבר חידשתי, לבדוק שוב'}
+            {checking ? 'בודקים...' : awaiting ? 'לבדוק אם נפתחה גישה' : 'כבר חידשתי, לבדוק שוב'}
           </button>
           <Link to="/profile" className="btn-secondary">
             <UserRound className="h-5 w-5" aria-hidden="true" />
@@ -55,7 +58,7 @@ export default function RenewPage() {
           </button>
         </div>
         {stillExpired && (
-          <p role="status" className="mt-3 text-base font-semibold text-amber-800">המנוי עדיין לא חודש. אם שילמתם, פנו למנהל המערכת.</p>
+          <p role="status" className="mt-3 text-base font-semibold text-amber-800">{awaiting ? 'הגישה עדיין לא נפתחה.' : 'המנוי עדיין לא חודש.'} אם שילמתם, פנו למנהל המערכת.</p>
         )}
       </section>
 

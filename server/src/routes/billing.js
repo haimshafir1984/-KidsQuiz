@@ -5,6 +5,7 @@ import {
   MANUAL_METHODS, MANUAL_PROVIDER, confirmWithClient, createPendingPayment, lockUser, publicPayment, publicPlan, withTransaction,
 } from '../billing.js'
 import { UUID_PATTERN } from '../validators.js'
+import { SUBSCRIPTION_SETTINGS_KEY, isValidSubscriptionSettings, readSubscriptionSettings } from '../subscriptionSettings.js'
 
 const MAX_AMOUNT_AGOROT = 10_000_000
 const clean = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '')
@@ -37,6 +38,24 @@ export async function adminBillingRoutes(app) {
     'INSERT INTO audit_log (actor_id, action, entity, entity_id, after) VALUES ($1, $2, $3, $4, $5)',
     [actorId, action, entity, entityId, after],
   )
+
+  // ברירות מחדל: ימי ניסיון בהרשמה ואורך מנוי רגיל. ערך לתלמידה מסוימת נקבע בעדכון המשתמש או ברישום תשלום
+  app.get('/subscription-settings', async () => ({ settings: await readSubscriptionSettings(pool) }))
+
+  app.put('/subscription-settings', async (request, reply) => {
+    if (!isValidSubscriptionSettings(request.body)) return reply.code(400).send({ error: 'יש להזין מספר ימים תקין' })
+    const { trialDays, subscriptionDays } = request.body
+    const settings = { trialDays, subscriptionDays }
+    await withTransaction(pool, async client => {
+      await client.query(
+        `INSERT INTO site_settings (key, data, updated_by) VALUES ($1, $2, $3)
+         ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = now(), updated_by = EXCLUDED.updated_by`,
+        [SUBSCRIPTION_SETTINGS_KEY, settings, request.user.id],
+      )
+      await audit(client, request.user.id, 'update', 'settings', SUBSCRIPTION_SETTINGS_KEY, settings)
+    })
+    return { success: true, settings }
+  })
 
   app.get('/plans', async () => {
     const { rows } = await pool.query('SELECT * FROM plans ORDER BY active DESC, duration_days, price_agorot')

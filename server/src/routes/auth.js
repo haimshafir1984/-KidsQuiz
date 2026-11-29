@@ -4,6 +4,7 @@ import {
   clearSessionCookie, createSession, destroyOtherSessions, destroySession, publicUser, setSessionCookie,
 } from '../auth.js'
 import { requireAccount } from '../guards.js'
+import { readSubscriptionSettings } from '../subscriptionSettings.js'
 import { clientIp } from '../limiter.js'
 import { deleteUserAccount, exportUserData } from '../userData.js'
 
@@ -45,13 +46,16 @@ export default async function authRoutes(app) {
     // כשיש כמה תלמידים עם אותו שם מתווסף מספר סידורי
     const base = `${firstName} ${lastName}`.replace(/@/g, '').trim().slice(0, 80) || 'תלמיד'
     const passwordHash = await hashPassword(password)
+    // תאריך סיום הניסיון נקבע ונשמר בהרשמה, כך ששינוי ברירת המחדל בניהול לא משפיע על מי שכבר נרשם
+    const { trialDays } = await readSubscriptionSettings(pool)
+    const trialUntil = new Date(Date.now() + trialDays * 86400000)
     let username = base
     for (let suffix = 2; suffix < 200; suffix += 1) {
       try {
         const { rows } = await pool.query(
-          `INSERT INTO users (username, email, password_hash, first_name, last_name, city, phone, birth_date, terms_accepted_at, terms_version)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(), $9) RETURNING *`,
-          [username, email, passwordHash, firstName, lastName, city, phone, clean(body.birthDate), TERMS_VERSION],
+          `INSERT INTO users (username, email, password_hash, first_name, last_name, city, phone, birth_date, terms_accepted_at, terms_version, subscription_until)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(), $9, $10) RETURNING *`,
+          [username, email, passwordHash, firstName, lastName, city, phone, clean(body.birthDate), TERMS_VERSION, trialUntil],
         )
         const user = rows[0]
         const session = await createSession(pool, user.id, request.headers['user-agent'], user.role)
