@@ -1,12 +1,19 @@
 // תיקוני תוכן חד-פעמיים לשאלות שכבר בבסיס הנתונים. רצים פעם אחת בעליית השרת (נרשמים ב-schema_migrations).
 // מתוקנת רק שאלה שעדיין זהה לנוסח המקורי, כך שעריכות מהניהול לא נדרסות.
 // כל שינוי נרשם ביומן, ושאלה שהוסרה נמחקת "מחיקה רכה" ואפשר לשחזר אותה במסך "שחזור ויומן".
-import contentFixes from '../../src/data/contentFixes.js'
-import { applyContentFixes, CONTENT_FIXES_VERSION } from '../../src/utils/contentFixes.js'
+import { CONTENT_ROUNDS } from '../../src/data/contentRounds.js'
+import { applyContentFixes } from '../../src/utils/contentFixes.js'
 
 const withoutId = ({ id: _id, ...data }) => data
 
-export async function applyContentPatch(pool, log = () => {}, fixes = contentFixes, version = CONTENT_FIXES_VERSION) {
+// כל הסבבים לפי הסדר; כל אחד רץ פעם אחת. מחזיר סיכום לכל סבב (null לסבב שכבר רץ)
+export async function applyAllContentPatches(pool, log = () => {}) {
+  const summaries = []
+  for (const { version, fixes } of CONTENT_ROUNDS) summaries.push(await applyContentPatch(pool, log, fixes, version))
+  return summaries
+}
+
+export async function applyContentPatch(pool, log, fixes, version) {
   const name = `content:${version}`
   const client = await pool.connect()
   try {

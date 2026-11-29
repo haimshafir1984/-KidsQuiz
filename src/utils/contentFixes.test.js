@@ -2,7 +2,8 @@ import { describe, expect, test } from 'vitest'
 import contentFixes from '../data/contentFixes'
 import seedQuestions from '../data/seedQuestions'
 import siteDefaults from '../data/siteDefaults'
-import { applyContentFixes } from './contentFixes'
+import contentFixesRound2 from '../data/contentFixesRound2'
+import { applyContentFixes, applyContentRounds, pendingRounds, CONTENT_FIXES_VERSION } from './contentFixes'
 import { evaluateQuestionAnswer } from './questionAnswers'
 import { fuzzyMatch } from './fuzzyMatch'
 import { groupDemoQuestions, normalizeSiteSettings, pickDemoQuestions } from './siteSettings'
@@ -11,9 +12,26 @@ const byId = new Map(seedQuestions.map(question => [question.id, question]))
 const original = item => ({ id: item.id, grade: 'grade-8', subject: 'נושא', ...item.from })
 
 describe('תיקוני ההגהה', () => {
-  test('המאגר שבקוד כבר מתוקן: הוסרו 95 שאלות וכל תיקון הוחל', () => {
+  test('המאגר שבקוד כבר מתוקן: הוסרו 95 שאלות, וכל תיקון משני הסבבים הוחל', () => {
     contentFixes.removals.forEach(item => expect(byId.has(item.id)).toBe(false))
-    contentFixes.updates.forEach(item => expect(byId.get(item.id)).toMatchObject(item.to))
+    const second = new Map(contentFixesRound2.updates.map(item => [item.id, item.to]))
+    contentFixes.updates.forEach(item => expect(byId.get(item.id)).toMatchObject({ ...item.to, ...second.get(item.id) }))
+    contentFixesRound2.updates.forEach(item => expect(byId.get(item.id)).toMatchObject(item.to))
+  })
+
+  test('הסבב השני מתחיל מהנוסח שאחרי הסבב הראשון, ומוחל על מי שכבר קיבל את הראשון', () => {
+    const afterFirst = contentFixesRound2.updates.map(original)
+    const rounds = pendingRounds('proofreading-1')
+    expect(rounds.map(round => round.version)).toEqual(['proofreading-2'])
+    expect(applyContentRounds(afterFirst, rounds).updated).toHaveLength(contentFixesRound2.updates.length)
+    expect(pendingRounds(null)).toHaveLength(2)
+    expect(pendingRounds(CONTENT_FIXES_VERSION)).toHaveLength(0)
+  })
+
+  test('סבב שני: נוסח השבתות קוצר, והתשובות שנוספו מתקבלות', () => {
+    expect(byId.get('sh-new-special-2').text).toBe('מתי חלה שבת שקלים?')
+    expect(evaluateQuestionAnswer(byId.get('sh-new-special-3'), 'בשבת שלפני ראש חודש ניסן')).toBe(true)
+    expect(evaluateQuestionAnswer(byId.get('pr-new-where-1'), 'שירת הים')).toBe(true)
   })
 
   test('שאלה מקורית מתוקנת ומוסרת, והרצה שנייה לא משנה כלום', () => {

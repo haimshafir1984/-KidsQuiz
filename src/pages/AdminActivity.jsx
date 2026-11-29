@@ -10,8 +10,10 @@ const ACTION_LABELS = {
   restore: 'שחזור',
   export: 'ייצוא נתונים',
   reset_password: 'איפוס סיסמה',
+  record_payment: 'רישום תשלום',
+  cancel_payment: 'ביטול רישום תשלום',
 }
-const ENTITY_LABELS = { question: 'שאלה', user: 'משתמש', track: 'נושא', settings: 'הגדרות האתר' }
+const ENTITY_LABELS = { question: 'שאלה', user: 'משתמש', track: 'נושא', settings: 'הגדרות', plan: 'מסלול מנוי' }
 
 function formatDateTime(value) {
   return new Date(value).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' })

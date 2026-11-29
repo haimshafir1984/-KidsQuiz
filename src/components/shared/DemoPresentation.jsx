@@ -20,7 +20,7 @@ const SLIDES = [
     eyebrow: 'סקירה מהירה',
     title: 'כך נראית חוויית הלמידה במערכת',
     description:
-      'בכמה צעדים קצרים אפשר להבין איך תלמיד נכנס, עונה על שאלות, ושומר את כל ההתקדמות שלו במקום אחד.',
+      'בכמה צעדים קצרים אפשר להבין איך נכנסים למערכת, עונים על שאלות ועוקבים אחר ההתקדמות לאורך כל הדרך.',
     tone: 'from-slate-700 via-blue-700 to-sky-700',
     icon: Sparkles,
     render: IntroSlide,
@@ -40,7 +40,7 @@ const SLIDES = [
     eyebrow: 'עוד סוג שאלה',
     title: 'גם שאלות פתוחות והשלמות משפטים',
     description:
-      'אפשר לשלב כמה סוגי שאלות בלי לאבד את תחושת הפשטות. השאלה נשארת במרכז והחוויה נשארת ברורה.',
+      'אפשר לשלב כמה סוגי שאלות בצורה פשוטה. השאלה נשארת במרכז והחוויה נשארת ברורה.',
     tone: 'from-slate-700 via-indigo-700 to-blue-700',
     icon: BookOpenCheck,
     render: OpenQuestionSlide,
@@ -58,6 +58,8 @@ const SLIDES = [
 ]
 
 function IntroSlide() {
+  const { contentStats } = useApp()
+
   return (
     <div className="demo-device demo-device--soft">
       <div className="demo-strip">
@@ -70,14 +72,14 @@ function IntroSlide() {
           <div className="demo-kpi__icon demo-kpi__icon--blue">
             <Target className="h-4 w-4" />
           </div>
-          <strong>356</strong>
+          <strong>{contentStats?.questions ?? '—'}</strong>
           <span>שאלות פעילות</span>
         </article>
         <article className="demo-kpi">
           <div className="demo-kpi__icon demo-kpi__icon--violet">
             <BarChart3 className="h-4 w-4" />
           </div>
-          <strong>38</strong>
+          <strong>{contentStats?.topics ?? '—'}</strong>
           <span>נושאים</span>
         </article>
         <article className="demo-kpi">
@@ -165,12 +167,12 @@ function OpenQuestionSlide() {
 
       <div className="demo-question-card">
         <div className="demo-question-card__eyebrow">השלמת משפטים</div>
-        <h3>השלימו: "עלינו לשבח ל... הכל"</h3>
+        <h3>השלימו את המשפט: "אין אדם נוקף אצבעו מלמטה אלא אם כן _______ _______ ________"</h3>
       </div>
 
       <div className="demo-open-box">
         <div className="demo-open-box__label">תשובת התלמיד</div>
-        <div className="demo-open-box__value">אדון</div>
+        <div className="demo-open-box__value">מכריזין עליו מלמעלה</div>
       </div>
 
       <div className="demo-feedback demo-feedback--soft">

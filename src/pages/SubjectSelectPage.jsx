@@ -1,5 +1,6 @@
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
+import { GENERAL_EXAM_QUESTION_COUNT } from '../context/appHelpers'
 import { GENERAL_EXAM_SUBJECT, getGradeConfig, SUBJECT_TONES } from '../data/learningTracks'
 import { HOLLAND_QUESTIONS } from '../data/hollandQuestionnaire'
 
@@ -77,7 +78,7 @@ export default function SubjectSelectPage() {
 
   function countForTrack(subject) {
     if (subject === GENERAL_EXAM_SUBJECT) {
-      return 30
+      return GENERAL_EXAM_QUESTION_COUNT
     }
 
     if (subject === 'שאלון הולנד') {
@@ -101,7 +102,7 @@ export default function SubjectSelectPage() {
     const isExam = track.subject === GENERAL_EXAM_SUBJECT
     const total = countForTrack(track.subject)
     const subtitle = isExam
-      ? '30 שאלות מכל הנושאים, 20 דקות, בלי משוב באמצע'
+      ? `${GENERAL_EXAM_QUESTION_COUNT} שאלות מכל הנושאים, 20 דקות, בלי משוב באמצע`
       : track.levels.length > 0
         ? `${track.levels.length} ${track.levelsKind === 'subtopic' ? 'תתי-נושאים' : 'רמות'}`
         : `${total} שאלות`

@@ -1,6 +1,21 @@
 // החלת תיקוני תוכן על שאלות קיימות (בקוד, בדפדפן ובשרת).
 // תיקון או הסרה מוחלים רק על שאלה שעדיין זהה לנוסח המקורי (from), כך שעריכה שנעשתה בניהול לא נדרסת.
-export const CONTENT_FIXES_VERSION = 'proofreading-1'
+import { CONTENT_ROUNDS } from '../data/contentRounds.js'
+
+export const CONTENT_FIXES_VERSION = CONTENT_ROUNDS[CONTENT_ROUNDS.length - 1].version
+
+// הסבבים שעוד לא הוחלו על נתונים שנשמרו בגרסה נתונה (גרסה לא מוכרת: כולם)
+export function pendingRounds(storedVersion) {
+  return CONTENT_ROUNDS.slice(CONTENT_ROUNDS.findIndex(round => round.version === storedVersion) + 1)
+}
+
+// החלת כמה סבבים לפי הסדר
+export function applyContentRounds(questions, rounds = CONTENT_ROUNDS) {
+  return rounds.reduce((state, round) => {
+    const result = applyContentFixes(state.questions, round.fixes)
+    return { questions: result.questions, updated: [...state.updated, ...result.updated], removed: [...state.removed, ...result.removed] }
+  }, { questions, updated: [], removed: [] })
+}
 
 const list = value => (Array.isArray(value) ? value : []).map(item => String(item).trim()).filter(Boolean)
 const sameList = (first, second) => {

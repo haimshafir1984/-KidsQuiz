@@ -8,6 +8,12 @@ export const GENERAL_EXAM_TRACK = {
   activities: ['exam'],
 }
 
+// שאלון הולנד מוסתר לבקשת הלקוחה. להחזרה: true
+export const HOLLAND_ENABLED = false
+const HOLLAND_TRACKS = HOLLAND_ENABLED
+  ? [{ subject: HOLLAND_TRACK.label, questionTypes: HOLLAND_TRACK.questionTypes, levels: [], activities: ['practice'] }]
+  : []
+
 export const GRADES = [
   {
     value: 'grade-8',
@@ -54,12 +60,12 @@ export const BASE_VISIBLE_TRACKS = {
   'grade-8': [
     GENERAL_EXAM_TRACK,
     ...TEMP_IMPORTED_TRACKS['grade-8'],
-    { subject: HOLLAND_TRACK.label, questionTypes: HOLLAND_TRACK.questionTypes, levels: [], activities: ['practice'] },
+    ...HOLLAND_TRACKS,
   ],
   'grade-12': [
     GENERAL_EXAM_TRACK,
     ...TEMP_IMPORTED_TRACKS['grade-12'],
-    { subject: HOLLAND_TRACK.label, questionTypes: HOLLAND_TRACK.questionTypes, levels: [], activities: ['practice'] },
+    ...HOLLAND_TRACKS,
   ],
   'thinking-challenge': [
     GENERAL_EXAM_TRACK,

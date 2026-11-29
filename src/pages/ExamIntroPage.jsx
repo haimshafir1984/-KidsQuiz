@@ -52,6 +52,7 @@ export default function ExamIntroPage() {
           <div className="text-lg font-bold">לפני שמתחילים</div>
           <ul className="mt-2 space-y-2 text-sm leading-6">
             <li>{isGeneralExam ? 'המבחן מתקדם בקפיצות של 5 שאלות בכל עמוד.' : 'ענו ברצף ושמרו על קצב עבודה יציב.'}</li>
+            {isGeneralExam && <li>כל שאלה שווה {Math.round(100 / quizQuestions.length)} נקודות, והציון המלא הוא 100.</li>}
             <li>כאשר הזמן יסתיים, המערכת תעביר אתכם אוטומטית למסך הסיכום.</li>
             <li>מספר השאלות במבחן הנוכחי: {quizQuestions.length}.</li>
           </ul>

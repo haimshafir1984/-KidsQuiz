@@ -13,9 +13,8 @@ import {
   getContentVersion,
   saveContentVersion,
 } from '../utils/storage'
-import contentFixes from '../data/contentFixes'
-import { applyContentFixes, CONTENT_FIXES_VERSION } from '../utils/contentFixes'
-import { normalizeSiteSettings, pickDemoQuestions } from '../utils/siteSettings'
+import { applyContentRounds, pendingRounds, CONTENT_FIXES_VERSION } from '../utils/contentFixes'
+import { countContent, normalizeSiteSettings, pickDemoQuestions } from '../utils/siteSettings'
 import {
   seedAdmin,
   serverFindUser,
@@ -34,10 +33,10 @@ import { diffTracks, findLocalOnlyTracks } from '../utils/tracksSync'
 import { expandPlacements, uniqueById } from '../utils/placements'
 import seedQuestions from '../data/seedQuestions'
 import { SELF_CHECK_ENABLED } from '../utils/questionAnswers'
-import { BASE_VISIBLE_TRACKS, GENERAL_EXAM_SUBJECT, GRADES } from '../data/learningTracks'
+import { BASE_VISIBLE_TRACKS, GENERAL_EXAM_SUBJECT, GRADES, HOLLAND_ENABLED } from '../data/learningTracks'
 import { getUserDisplayName, isProfileComplete } from '../utils/userProfile'
 import {
-  GENERAL_EXAM_QUESTION_COUNT,
+  drawExamQuestions,
   HOLLAND_SUBJECT,
   LEGACY_SUBJECTS,
   ensureQuestionPositions,
@@ -158,7 +157,7 @@ export function AppProvider({ children }) {
 
     return Object.fromEntries(
       gradeValues.map(grade => {
-        const extraTracks = grade === 'grade-8' || grade === 'grade-12'
+        const extraTracks = HOLLAND_ENABLED && (grade === 'grade-8' || grade === 'grade-12')
           ? [{ subject: HOLLAND_SUBJECT, questionTypes: 'שאלון דירוג אישיותי', levels: [], activities: ['practice'] }]
           : []
 
@@ -413,8 +412,9 @@ export function AppProvider({ children }) {
       const { normalized: positioned, changed } = ensureQuestionPositions(titleNormalizedQuestions)
 
       // תיקוני תוכן לנתונים שכבר שמורים בדפדפן: פעם אחת, ורק לשאלות שלא נערכו בניהול
-      const needsContentFixes = getContentVersion() !== CONTENT_FIXES_VERSION
-      const fixes = needsContentFixes ? applyContentFixes(positioned, contentFixes) : null
+      const rounds = pendingRounds(getContentVersion())
+      const needsContentFixes = rounds.length > 0
+      const fixes = needsContentFixes ? applyContentRounds(positioned, rounds) : null
       const normalized = fixes ? fixes.questions : positioned
       const contentChanged = Boolean(fixes && (fixes.updated.length > 0 || fixes.removed.length > 0))
 
@@ -438,6 +438,7 @@ export function AppProvider({ children }) {
   // הגדרות האתר: באתר המקוון מהשרת (גם לפני התחברות, בשביל ההתנסות), אחרת מהדפדפן
   const [siteSettings, setSiteSettings] = useState(() => normalizeSiteSettings(API_ENABLED ? null : getSiteSettings()))
   const [remoteDemoQuestions, setRemoteDemoQuestions] = useState(null)
+  const [remoteStats, setRemoteStats] = useState(null)
 
   useEffect(() => {
     if (!API_ENABLED) return undefined
@@ -446,6 +447,7 @@ export function AppProvider({ children }) {
       if (cancelled || !response.ok || !response.data?.settings) return
       setSiteSettings(normalizeSiteSettings(response.data.settings))
       setRemoteDemoQuestions(response.data.demoQuestions || [])
+      setRemoteStats(response.data.stats || null)
     })
     return () => { cancelled = true }
   }, [])
@@ -454,6 +456,10 @@ export function AppProvider({ children }) {
   const demoQuestions = useMemo(() => (
     remoteDemoQuestions ?? pickDemoQuestions(API_ENABLED ? seedQuestions : questions, siteSettings.demoQuestionIds)
   ), [remoteDemoQuestions, questions, siteSettings])
+
+  const contentStats = useMemo(() => (
+    remoteStats ?? countContent(API_ENABLED ? seedQuestions : questions, siteSettings.hiddenGrades)
+  ), [remoteStats, questions, siteSettings])
 
   const visibleGrades = useMemo(() => GRADES.filter(grade => !siteSettings.hiddenGrades.includes(grade.value)), [siteSettings])
 
@@ -464,7 +470,10 @@ export function AppProvider({ children }) {
       if (!response.ok) return { error: response.error }
       setSiteSettings(normalizeSiteSettings(response.data.settings))
       const fresh = await api.get('/site')
-      if (fresh.ok) setRemoteDemoQuestions(fresh.data.demoQuestions || [])
+      if (fresh.ok) {
+        setRemoteDemoQuestions(fresh.data.demoQuestions || [])
+        setRemoteStats(fresh.data.stats || null)
+      }
       return { success: true }
     }
     if (!saveSiteSettings(normalized)) return { error: 'לא ניתן היה לשמור: נפח האחסון המקומי מלא.' }
@@ -701,7 +710,7 @@ export function AppProvider({ children }) {
     setHollandResults(null)
   }
 
-  function prepareQuiz({ grade, subject, level = null, activityType = 'practice', restart = false }) {
+  function prepareQuiz({ grade, subject, level = null, activityType = 'practice', restart = false, excludeIds = [] }) {
     setSelectedGrade(grade)
     setSelectedSubject(subject)
     setSelectedLevel(level)
@@ -733,7 +742,7 @@ export function AppProvider({ children }) {
               .filter(Boolean)
           }
 
-          return shuffleItems(allGradeQuestions).slice(0, GENERAL_EXAM_QUESTION_COUNT)
+          return drawExamQuestions(allGradeQuestions, excludeIds, shuffleItems)
         })()
       : sortQuestionsByPosition(placedQuestions.filter(question => {
           const sameGrade = question.grade === grade
@@ -936,6 +945,7 @@ export function AppProvider({ children }) {
         updateSiteSettings,
         visibleGrades,
         demoQuestions,
+        contentStats,
         customTracks,
         applyContent,
         trackCatalog,

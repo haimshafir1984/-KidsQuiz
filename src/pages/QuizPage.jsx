@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CheckCircle2 } from 'lucide-react'
+import { CheckCircle2, Home } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { GENERAL_EXAM_SUBJECT } from '../data/learningTracks'
 import {
@@ -587,7 +587,7 @@ export default function QuizPage() {
 
   return (
     <div className="page-shell gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-3">
+      <header className="sticky top-0 z-30 -mx-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-b-2xl bg-slate-50/95 px-2 py-2 backdrop-blur">
         <span className="rounded-full bg-white px-4 py-2 text-base font-extrabold text-blue-700 shadow-[0_2px_8px_rgba(37,99,235,0.12)]">
           {selectedSubject}{selectedLevel ? ` | ${selectedLevel}` : ''}
         </span>
@@ -614,10 +614,13 @@ export default function QuizPage() {
               {soundOn ? '🔊 צליל פעיל' : '🔇 צליל כבוי'}
             </button>
           )}
-          <button onClick={handleSaveAndExit} className="btn-muted px-3 py-2 text-base">
-            שמירה ויציאה
+          <button onClick={handleSaveAndExit} className="btn-secondary px-3 py-2 text-base" title="ההתקדמות נשמרת">
+            <Home className="h-5 w-5" aria-hidden="true" />
+            חזרה לנושאים
           </button>
         </div>
+      </header>
+      <div>
         {showDots ? (
           <div
             className="flex w-full flex-wrap justify-center gap-1.5"
@@ -639,7 +642,7 @@ export default function QuizPage() {
             />
           </div>
         )}
-      </header>
+      </div>
 
       <section className="study-page">
         <div className="study-qnum">

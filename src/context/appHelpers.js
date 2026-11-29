@@ -3,8 +3,16 @@ import { GENERAL_EXAM_SUBJECT } from '../data/learningTracks'
 import { normalizeSubjectName } from '../data/subjectCatalog'
 import { normalizeImportedQuestionStructure } from '../data/seedQuestions'
 
-export const GENERAL_EXAM_QUESTION_COUNT = 30
+export const GENERAL_EXAM_QUESTION_COUNT = 20
 export const GENERAL_EXAM_TIME_LIMIT_SECONDS = 20 * 60
+
+// הגרלת שאלות למבחן: קודם שאלות שלא היו במבחן הקודם, ואם אין מספיק - משלימים מהשאר
+export function drawExamQuestions(pool, excludeIds, shuffle, count = GENERAL_EXAM_QUESTION_COUNT) {
+  const excluded = new Set(excludeIds)
+  const fresh = shuffle(pool.filter(question => !excluded.has(question.id)))
+  const used = shuffle(pool.filter(question => excluded.has(question.id)))
+  return [...fresh, ...used].slice(0, count)
+}
 export const STANDARD_EXAM_TIME_LIMIT_SECONDS = 180
 export const HOLLAND_SUBJECT = 'שאלון הולנד'
 export const LEGACY_SUBJECTS = new Set([

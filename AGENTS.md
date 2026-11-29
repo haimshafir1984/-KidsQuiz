@@ -306,7 +306,8 @@ npm run license:generate -- --customerName="שם הלקוח"
 
 - לשונית "הגדרות האתר" בניהול (`pages/admin/SiteSettingsTab.jsx`): הצגה והסתרה של קטגוריות, ובחירת שאלות ההתנסות בעמוד הפתיחה (`DemoTryout.jsx`, מקובצות לפי נושא ותת-נושא). ברירות המחדל ב-`src/data/siteDefaults.js` (רק `grade-8` גלויה). הסתרה לא מוחקת תוכן. מסכי תלמיד משתמשים ב-`visibleGrades` מ-AppContext ולא ב-`GRADES`.
 - שמירה: במצב שרת בטבלת `site_settings` (מיגרציה 005, `server/src/routes/site.js`); `GET /api/site` ציבורי ומחזיר רק את שאלות ההתנסות. אחרת ב-localStorage (`kq_site_settings`).
-- תיקוני הגהה: `src/data/contentFixes.js` (לכל תיקון נוסח מקורי `from`), מוחלים על המאגר שבקוד, פעם אחת על נתוני דפדפן (`kq_content_version`) ופעם אחת בשרת בעלייה (`server/src/contentPatch.js`). שאלה שנערכה בניהול לא נדרסת; הסרות בשרת הן מחיקה רכה ונרשמות ביומן. לסבב תיקונים נוסף: קובץ חדש וגרסה חדשה ב-`CONTENT_FIXES_VERSION`, בלי לאבד את הסבב הקודם.
+- תיקוני הגהה: `src/data/contentFixes.js` (לכל תיקון נוסח מקורי `from`), מוחלים על המאגר שבקוד, פעם אחת על נתוני דפדפן (`kq_content_version`) ופעם אחת בשרת בעלייה (`server/src/contentPatch.js`). שאלה שנערכה בניהול לא נדרסת; הסרות בשרת הן מחיקה רכה ונרשמות ביומן. הסבבים רשומים לפי הסדר ב-`src/data/contentRounds.js`. לסבב נוסף: קובץ חדש (עם `from` של הנוסח שאחרי הסבבים הקודמים) ושורה בסוף הרשימה; לא משנים סבב קודם.
+- שאלון הולנד מוסתר (`HOLLAND_ENABLED` ב-`learningTracks.js`). מבחן כללי: 20 שאלות, 5 נקודות לשאלה, ו"מבחן נוסף" מגריל שאלות אחרות (`drawExamQuestions`). המספרים בעמוד הפתיחה מחושבים (`countContent`; באתר המקוון מגיעים ב-`GET /api/site`).
 
 ---
 

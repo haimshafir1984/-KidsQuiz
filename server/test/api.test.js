@@ -3,7 +3,7 @@ import { after, before, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createPool } from '../src/db.js'
 import { migrate } from '../src/migrate.js'
-import { applyContentPatch } from '../src/contentPatch.js'
+import { applyAllContentPatches, applyContentPatch } from '../src/contentPatch.js'
 import { buildApp } from '../src/app.js'
 import { hashPassword, verifyPassword } from '../src/password.js'
 import { clientIp, isCloudflareAddress } from '../src/limiter.js'
@@ -993,6 +993,9 @@ describe('הגדרות האתר ותיקוני תוכן', () => {
     assert.deepEqual(after.body.settings.hiddenGrades, ['grade-12'])
     // רק מה שנבחר, לפי הסדר שנקבע
     assert.deepEqual(after.body.demoQuestions.map(question => question.id), ['demo-a', 'demo-b'])
+    // לעמוד הפתיחה נשלחים רק שני מספרים על התוכן המוצג
+    assert.deepEqual(Object.keys(after.body.stats).sort(), ['questions', 'topics'])
+    assert.ok(after.body.stats.questions >= 3 && after.body.stats.topics >= 1)
 
     await admin.call('POST', '/api/admin/questions/delete', { ids: ['demo-a'] })
     assert.deepEqual((await guest.call('GET', '/api/site')).body.demoQuestions.map(question => question.id), ['demo-b'])
@@ -1030,9 +1033,11 @@ describe('הגדרות האתר ותיקוני תוכן', () => {
     assert.equal((await pool.query('SELECT deleted FROM questions WHERE id = \'fix-remove\'')).rows[0].deleted, false)
   })
 
-  test('קובץ התיקונים האמיתי רץ בלי שגיאה', async () => {
-    const summary = await applyContentPatch(pool)
-    assert.ok(summary.expected > 300)
+  test('כל סבבי התיקונים האמיתיים רצים לפי הסדר, פעם אחת', async () => {
+    const [first, second] = await applyAllContentPatches(pool)
+    assert.ok(first.expected > 300)
+    assert.equal(second.expected, 13)
+    assert.deepEqual(await applyAllContentPatches(pool), [null, null])
   })
 })
 

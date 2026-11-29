@@ -19,6 +19,20 @@ export function normalizeSiteSettings(input) {
   }
 }
 
+// המספרים בעמוד הפתיחה: כמה שאלות וכמה נושאים יש בקטגוריות שמוצגות
+export function countContent(questions, hiddenGrades) {
+  const topics = new Set()
+  let total = 0
+  for (const question of questions) {
+    const places = question.placements?.length ? question.placements : [question]
+    const visible = places.filter(place => GRADE_VALUES.includes(place.grade) && !hiddenGrades.includes(place.grade))
+    if (visible.length === 0) continue
+    total += 1
+    visible.forEach(place => topics.add(place.subject))
+  }
+  return { questions: total, topics: topics.size }
+}
+
 // השאלות שנבחרו, לפי הסדר שנקבע. שאלה שנמחקה פשוט לא מופיעה
 export function pickDemoQuestions(questions, ids) {
   const byId = new Map(questions.map(question => [question.id, question]))

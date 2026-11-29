@@ -3,7 +3,7 @@
 import { requireAdmin } from '../guards.js'
 import { withTransaction } from '../billing.js'
 import { rowToQuestion } from './questions.js'
-import { normalizeSiteSettings, pickDemoQuestions } from '../../../src/utils/siteSettings.js'
+import { countContent, normalizeSiteSettings, pickDemoQuestions } from '../../../src/utils/siteSettings.js'
 
 const KEY = 'site'
 
@@ -21,7 +21,13 @@ export async function publicSiteRoutes(app) {
       'SELECT id, data FROM questions WHERE id = ANY($1) AND NOT deleted',
       [settings.demoQuestionIds],
     )
-    return { settings, demoQuestions: pickDemoQuestions(rows.map(rowToQuestion), settings.demoQuestionIds) }
+    // לספירה נשלפים רק המקומות של כל שאלה, ונשלחים ללקוח רק שני מספרים
+    const places = await pool.query("SELECT grade, subject, data->'placements' AS placements FROM questions WHERE NOT deleted")
+    return {
+      settings,
+      demoQuestions: pickDemoQuestions(rows.map(rowToQuestion), settings.demoQuestionIds),
+      stats: countContent(places.rows, settings.hiddenGrades),
+    }
   })
 }
 

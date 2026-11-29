@@ -117,6 +117,7 @@ export default function SummaryPage() {
   const successes = quizResults.items.filter(result => result.correct)
   const isGeneralExam = quizResults.subject === GENERAL_EXAM_SUBJECT
   const isExam = quizResults.activityType === 'exam'
+  const offerAnotherExam = isGeneralExam && !mistakesPractice
   const gradeEmoji = getGradeEmoji(percent)
   const gradeConfig = getGradeConfig(selectedGrade)
 
@@ -182,6 +183,19 @@ export default function SummaryPage() {
     navigate(quiz.length > 0 ? '/quiz' : '/track')
   }
 
+  // מבחן כללי נוסף: מגרילים שאלות אחרות מאלה שהיו עכשיו
+  function handleAnotherExam() {
+    const quiz = prepareQuiz({
+      grade: selectedGrade,
+      subject: GENERAL_EXAM_SUBJECT,
+      level: null,
+      activityType: 'exam',
+      restart: true,
+      excludeIds: quizResults.items.map(item => item.question.id),
+    })
+    navigate(quiz.length > 0 ? '/exam-intro' : '/subject')
+  }
+
   function handleRetry() {
     const quiz = prepareQuiz({
       grade: selectedGrade,
@@ -224,7 +238,7 @@ export default function SummaryPage() {
         <div className="mt-2 font-study text-7xl font-bold leading-none text-blue-700 sm:text-8xl" aria-label={`${correct} מתוך ${total}`}>
           {correct}<small className="mr-2 text-3xl text-slate-500 sm:text-4xl"> / {total}</small>
         </div>
-        <div className="mt-2 text-xl font-bold text-violet-700">{percent}% נכון</div>
+        <div className="mt-2 text-xl font-bold text-violet-700">{isGeneralExam ? `ציון: ${percent} מתוך 100` : `${percent}% נכון`}</div>
         <p className="mx-auto mt-3 max-w-xl text-lg leading-7 text-slate-700">{getClosingMessage(percent, mistakesPractice)}</p>
 
         {percentDelta !== null && (
@@ -255,8 +269,11 @@ export default function SummaryPage() {
         )}
 
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          {offerAnotherExam && (
+            <button onClick={handleAnotherExam} className="btn-primary px-6 py-3 text-lg">מבחן נוסף</button>
+          )}
           {mistakes.length > 0 && (
-            <button onClick={handleMistakesPractice} className="btn-primary px-6 py-3 text-lg">
+            <button onClick={handleMistakesPractice} className={`${offerAnotherExam ? 'btn-secondary' : 'btn-primary'} px-6 py-3 text-lg`}>
               <RotateCcw className="h-5 w-5" aria-hidden="true" />
               תרגול על הטעויות ({mistakes.length})
             </button>
@@ -267,7 +284,7 @@ export default function SummaryPage() {
               <ArrowLeft className="h-5 w-5" aria-hidden="true" />
             </button>
           )}
-          {mistakes.length === 0 && !nextLevel && (
+          {mistakes.length === 0 && !nextLevel && !offerAnotherExam && (
             <button onClick={() => navigate('/subject')} className="btn-primary px-6 py-3 text-lg">בחירת נושא חדש</button>
           )}
         </div>
@@ -346,8 +363,8 @@ export default function SummaryPage() {
         <button onClick={() => navigate('/track')} className={isExam ? 'btn-primary' : 'btn-secondary'}>
           חזרה למסלול
         </button>
-        <button onClick={handleRetry} className={isExam ? 'btn-secondary' : 'btn-primary'}>
-          התחלה מחדש
+        <button onClick={offerAnotherExam ? handleAnotherExam : handleRetry} className={isExam ? 'btn-secondary' : 'btn-primary'}>
+          {offerAnotherExam ? 'מבחן נוסף' : 'התחלה מחדש'}
         </button>
         <button onClick={() => navigate('/subject')} className="btn-muted">
           בחירת נושא אחר
