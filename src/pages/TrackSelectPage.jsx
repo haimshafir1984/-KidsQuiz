@@ -14,6 +14,8 @@ export default function TrackSelectPage() {
     clearQuizProgress,
     beginHollandQuestionnaire,
     trackCatalog,
+    placedQuestions,
+    userResults,
   } = useApp()
 
   if (!selectedGrade || !selectedSubject) {
@@ -39,6 +41,25 @@ export default function TrackSelectPage() {
   const levelOptions = hasLevels ? track.levels : ['ללא רמה']
   const activeLevel = selectedLevel || levelOptions[0]
   const normalizedLevel = activeLevel === 'ללא רמה' ? null : activeLevel
+
+  // נתוני המשבצות בטלפון: כמה שאלות בכל תת-נושא ומה כבר תורגל (אותו כלל כמו במסך הסיכום)
+  const levelCount = level => new Set(
+    (placedQuestions || [])
+      .filter(question => question.grade === selectedGrade && question.subject === selectedSubject
+        && question.level === level && question.activityType === 'practice')
+      .map(question => question.id),
+  ).size
+  const doneLevels = new Set(
+    (userResults || [])
+      .filter(result => {
+        const resultGrade = result.age || result.grade
+        return result.subject === selectedSubject && result.activityType !== 'exam'
+          && (!resultGrade || resultGrade === selectedGrade)
+      })
+      .map(result => result.level),
+  )
+  const doneCount = track.levels.filter(level => doneLevels.has(level)).length
+  const levelUnit = track.levelsKind === 'subtopic' ? 'תתי-נושאים' : 'רמות'
 
   // טקסט עזר: חישוב זול, ולכן בלי useMemo (כדי שלא ייקרא Hook אחרי return מוקדם)
   const helperText = (() => {
@@ -133,18 +154,28 @@ export default function TrackSelectPage() {
   }
 
   return (
-    <div className="page-shell">
+    <div className={`page-shell ${levelsStartDirectly ? 'max-sm:gap-4' : ''}`}>
       <section className="page-hero">
-        <div className="mb-4 inline-flex rounded-full bg-white/80 px-4 py-2 text-sm font-semibold text-blue-700 shadow-sm ring-1 ring-slate-100">
+        <div className={`mb-4 inline-flex rounded-full bg-white/80 px-4 py-2 text-sm font-semibold text-blue-700 shadow-sm ring-1 ring-slate-100 ${levelsStartDirectly ? 'max-sm:hidden' : ''}`}>
           הגדרת מסלול פעילות
         </div>
         <h1 className="section-title">{selectedSubject}</h1>
         <p className="section-subtitle mt-3">{helperText}</p>
+        {levelsStartDirectly && (
+          <div className="mt-3 sm:hidden">
+            <div className="h-2.5 overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
+              <div className="h-full rounded-full bg-gradient-to-l from-blue-600 to-violet-600" style={{ width: `${(doneCount / track.levels.length) * 100}%` }} />
+            </div>
+            <p className="mt-1 text-base font-semibold text-slate-600">
+              {`השלמתם ${doneCount} מתוך ${track.levels.length} ${levelUnit}`}
+            </p>
+          </div>
+        )}
       </section>
 
       {!isHolland && !isGeneralExam && hasLevels && (
-        <section className="edu-card">
-          <div className="flex items-start gap-4">
+        <section className={`edu-card ${levelsStartDirectly ? 'max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none' : ''}`}>
+          <div className={`flex items-start gap-4 ${levelsStartDirectly ? 'max-sm:hidden' : ''}`}>
             <div className={`flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-2xl text-4xl ${styling.tone}`}>
               {styling.emoji}
             </div>
@@ -156,8 +187,9 @@ export default function TrackSelectPage() {
             </div>
           </div>
 
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {levelOptions.map(level => {
+          {/* בטלפון, כשלחיצה מתחילה מיד: משבצות בשתי עמודות עם מספר, כמות שאלות ומצב */}
+          <div className={`grid gap-3 sm:mt-6 sm:grid-cols-2 lg:grid-cols-3 ${levelsStartDirectly ? 'grid-cols-2 max-sm:gap-2' : 'mt-6'}`}>
+            {levelOptions.map((level, index) => {
               const isActive = activeLevel === level
               const levelSaved = levelsStartDirectly
                 ? getSavedQuizProgress({
@@ -167,28 +199,52 @@ export default function TrackSelectPage() {
                     activityType: 'practice',
                   })
                 : null
+              // תרגול שמור קודם ל"הושלם": קודם כל מציעים להמשיך מאיפה שעצרו
+              const isDone = levelsStartDirectly && !levelSaved && doneLevels.has(level)
+              const count = levelsStartDirectly ? levelCount(level) : 0
+
+              let toneClass = 'border-slate-200 bg-white text-slate-800 hover:border-blue-300 hover:bg-blue-50/40'
+              if (isActive && !levelsStartDirectly) toneClass = 'border-blue-600 bg-blue-50 text-blue-700'
+              else if (levelSaved) toneClass += ' max-sm:border-amber-300 max-sm:bg-amber-50'
+              else if (isDone) toneClass += ' max-sm:border-emerald-200 max-sm:bg-emerald-50'
+
+              let numberClass = 'border-blue-600 bg-blue-50 text-blue-700'
+              if (levelSaved) numberClass = 'border-amber-600 bg-amber-100 text-amber-800'
+              else if (isDone) numberClass = 'border-emerald-600 bg-emerald-600 text-white'
 
               return (
-                <div key={level} className="space-y-2">
+                <div key={level} className={levelsStartDirectly ? 'flex min-w-0 flex-col gap-1 sm:block sm:space-y-2' : 'space-y-2'}>
                   <button
                     onClick={() => (levelsStartDirectly ? handleStart('practice', level) : setSelectedLevel(level))}
                     className={`w-full rounded-2xl border-2 p-4 text-right transition-all duration-200 ${
-                      isActive && !levelsStartDirectly
-                        ? 'border-blue-600 bg-blue-50 text-blue-700'
-                        : 'border-slate-200 bg-white text-slate-800 hover:border-blue-300 hover:bg-blue-50/40'
-                    }`}
+                      levelsStartDirectly ? 'max-sm:flex max-sm:flex-1 max-sm:flex-col max-sm:gap-1.5 max-sm:p-2.5' : ''
+                    } ${toneClass}`}
                   >
+                    {levelsStartDirectly && (
+                      <span className="flex w-full items-center justify-between gap-1 sm:hidden">
+                        <span aria-hidden="true" className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 text-base font-extrabold ${numberClass}`}>
+                          {isDone ? '✓' : index + 1}
+                        </span>
+                        {isDone && <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-sm font-bold text-emerald-800">הושלם</span>}
+                        {levelSaved && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-sm font-bold text-amber-800">להמשיך</span>}
+                      </span>
+                    )}
                     <div className="flex items-center justify-between gap-2">
-                      <div className="text-xl font-bold">{level}</div>
+                      <div className={`text-xl font-bold ${levelsStartDirectly ? 'min-w-0 break-words max-sm:text-lg max-sm:leading-snug' : ''}`}>{level}</div>
                       {levelSaved && (
-                        <span className="rounded-full bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-800">
+                        <span className="hidden rounded-full bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-800 sm:inline">
                           להמשיך
                         </span>
                       )}
                     </div>
+                    {levelsStartDirectly && (
+                      <span className="mt-auto text-sm font-semibold text-slate-500 sm:hidden">
+                        {count === 1 ? 'שאלה אחת' : `${count} שאלות`}
+                      </span>
+                    )}
                   </button>
                   {levelSaved && (
-                    <button onClick={() => handleRestart('practice', level)} className="btn-muted w-full justify-center py-2 text-base">
+                    <button onClick={() => handleRestart('practice', level)} className="btn-muted w-full justify-center py-2 text-base max-sm:px-2">
                       להתחיל מחדש
                     </button>
                   )}

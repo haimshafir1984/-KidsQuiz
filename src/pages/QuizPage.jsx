@@ -399,6 +399,11 @@ export default function QuizPage() {
     })
   }
 
+  // כל שאלה (או עמוד מבחן) חדשה מתחילה מלמעלה: אחרת בטלפון ראש השאלה נשאר מוסתר מתחת לפס העליון
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [currentIdx])
+
   useEffect(() => {
     if (!quizQuestions || quizQuestions.length === 0) {
       navigate('/track')
@@ -720,11 +725,17 @@ export default function QuizPage() {
 
             <div className="study-actions">
               <div className="text-sm font-semibold text-slate-600">
-                {isLastPage
-                  ? `נענו ${answeredExamCount} מתוך ${quizQuestions.length} שאלות.`
-                  : 'ניתן להשאיר שאלה ריקה ולחזור אליה בהמשך המבחן, כל עוד לא סיימתם.'}
+                {isLastPage ? (
+                  `נענו ${answeredExamCount} מתוך ${quizQuestions.length} שאלות.`
+                ) : (
+                  <>
+                    {/* בטלפון נוסח קצר: הנוסח הארוך הגביה את הפס הדביק והסתיר חלק מהשאלות */}
+                    <span className="sm:hidden">אפשר לדלג ולחזור.</span>
+                    <span className="hidden sm:inline">ניתן להשאיר שאלה ריקה ולחזור אליה בהמשך המבחן, כל עוד לא סיימתם.</span>
+                  </>
+                )}
               </div>
-              <button onClick={handleNextExamPage} className="btn-primary px-8 py-3.5 text-lg">
+              <button onClick={handleNextExamPage} className="btn-primary whitespace-nowrap px-6 py-3.5 text-lg sm:px-8">
                 {isLastPage ? 'סיום מבחן' : 'לעמוד הבא'}
               </button>
             </div>

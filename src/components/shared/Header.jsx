@@ -89,7 +89,8 @@ export default function Header() {
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white sm:h-12 sm:w-12">
                 <BookOpen className="h-5 w-5 sm:h-6 sm:w-6" />
               </div>
-              <div className="text-xl font-bold text-slate-950 sm:text-2xl">
+              {/* בטלפון, כשיש כפתור "חזרה", אין מקום לשם המערכת: בלי ההסתרה הכותרת רחבה מהמסך וכל הדף זז הצידה */}
+              <div className={`text-xl font-bold text-slate-950 sm:text-2xl ${showBackButton ? 'hidden min-[480px]:block' : ''}`}>
                 מערכת<span className="text-blue-600">למידה</span>
               </div>
             </button>

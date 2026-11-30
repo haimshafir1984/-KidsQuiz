@@ -2,6 +2,7 @@
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { AppProvider, useApp } from './context/AppContext'
 import Header from './components/shared/Header'
+import ScrollToTop from './components/shared/ScrollToTop'
 import WelcomePage from './pages/WelcomePage'
 import AuthPage from './pages/AuthPage'
 import ModePage from './pages/ModePage'
@@ -117,6 +118,7 @@ function AppRoutes() {
   return (
     <DesktopGate desktopState={desktopState}>
       <div className="min-h-screen">
+        <ScrollToTop />
         <Header />
         <main className="mx-auto w-full max-w-5xl px-4 pb-8 sm:px-6 lg:px-8">
           {!appReady ? (
