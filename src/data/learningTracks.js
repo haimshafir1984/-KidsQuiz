@@ -1,4 +1,4 @@
-import { getCatalogTracksForGrade, HOLLAND_TRACK, SUBJECT_TONES } from './subjectCatalog'
+import { getCatalogTracksForGrade, HOLLAND_TRACK, SUBJECT_TONES } from './subjectCatalog.js'
 
 export const GENERAL_EXAM_SUBJECT = 'מבחן כללי'
 export const GENERAL_EXAM_TRACK = {

@@ -1,5 +1,5 @@
 // לוגיקת תשלומים שאינה תלויה בחברת סליקה.
-// כל תשלום (ידני היום, מקוון בעתיד) עובר דרך אותו אישור: בדיקת סכום, חד-פעמיות והארכת מנוי בטרנזקציה אחת.
+// כל תשלום (ידני או מקוון) עובר דרך אותו אישור: בדיקת סכום, חד-פעמיות והארכת מנוי בטרנזקציה אחת.
 // סכום ותקופה נקבעים בשרת בעת יצירת הרשומה ולא מגיעים מהדפדפן בעת האישור.
 import { config } from './config.js'
 
@@ -40,13 +40,13 @@ export async function withTransaction(pool, work) {
 // יצירת רשומת תשלום ממתינה. משמשת גם את הרישום הידני, ובעתיד את הסליקה (לפני פתיחת טופס התשלום)
 export async function createPendingPayment(db, {
   userId, plan = null, amountAgorot = plan?.price_agorot, durationDays = plan?.duration_days,
-  method, provider, note = '', createdBy = null,
+  method, provider, note = '', createdBy = null, installments = 1, callbackTokenHash = null,
 }) {
   const { rows } = await db.query(
-    `INSERT INTO payments (user_id, payer_name, plan_id, plan_name, amount_agorot, duration_days, method, provider, note, created_by)
-     SELECT u.id, trim(u.first_name || ' ' || u.last_name), $2, $3, $4, $5, $6, $7, $8, $9 FROM users u WHERE u.id = $1
+    `INSERT INTO payments (user_id, payer_name, plan_id, plan_name, amount_agorot, duration_days, method, provider, note, created_by, installments, callback_token_hash)
+     SELECT u.id, trim(u.first_name || ' ' || u.last_name), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11 FROM users u WHERE u.id = $1
      RETURNING *`,
-    [userId, plan?.id ?? null, plan?.name ?? '', amountAgorot, durationDays, method, provider, note, createdBy],
+    [userId, plan?.id ?? null, plan?.name ?? '', amountAgorot, durationDays, method, provider, note, createdBy, installments, callbackTokenHash],
   )
   return rows[0] || null
 }
@@ -114,6 +114,7 @@ export function publicPayment(row) {
     durationDays: row.duration_days,
     status: row.status,
     method: row.method,
+    installments: row.installments,
     createdAt: row.created_at,
     paidAt: row.paid_at,
     subscriptionUntil: row.subscription_until_after,
@@ -121,5 +122,8 @@ export function publicPayment(row) {
 }
 
 export function publicPlan(row) {
-  return { id: row.id, name: row.name, priceAgorot: row.price_agorot, durationDays: row.duration_days, active: row.active }
+  return {
+    id: row.id, name: row.name, priceAgorot: row.price_agorot, durationDays: row.duration_days,
+    maxInstallments: row.max_installments, active: row.active,
+  }
 }

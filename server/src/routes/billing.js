@@ -1,6 +1,11 @@
-// נתיבי תשלומים: צפייה של המשתמש, וניהול מסלולים ורישום תשלומים ידניים ע"י מנהל.
-// אין כאן תשלום מקוון: הוא יתווסף כשתיבחר חברת סליקה, ויאשר תשלומים רק דרך confirmPayment.
+// נתיבי תשלומים: צפייה ותשלום מקוון של המשתמש, העדכון מנדרים, וניהול מסלולים ורישום ידני ע"י מנהל.
+// כל תשלום מאושר רק דרך confirmPayment / confirmWithClient.
 import { requireAccount, requireAdmin } from '../guards.js'
+import { clientIp } from '../limiter.js'
+import {
+  CALLBACK_PATH, MIN_INSTALLMENT_AGOROT, NEDARIM_PROVIDER, createCallbackToken, createNedarimTransaction,
+  handleCallback, hashToken, nedarimEnabledFor, tokenMatches,
+} from '../nedarim.js'
 import {
   MANUAL_METHODS, MANUAL_PROVIDER, confirmWithClient, createPendingPayment, lockUser, publicPayment, publicPlan, withTransaction,
 } from '../billing.js'
@@ -8,6 +13,7 @@ import { UUID_PATTERN } from '../validators.js'
 import { SUBSCRIPTION_SETTINGS_KEY, isValidSubscriptionSettings, readSubscriptionSettings } from '../subscriptionSettings.js'
 
 const MAX_AMOUNT_AGOROT = 10_000_000
+const MAX_PENDING_ORDERS_PER_HOUR = 10
 const clean = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '')
 const intInRange = (value, min, max) => Number.isInteger(value) && value >= min && value <= max
 
@@ -21,7 +27,73 @@ export async function userBillingRoutes(app) {
       `SELECT * FROM payments WHERE user_id = $1 AND status <> 'pending' ORDER BY created_at DESC LIMIT 100`,
       [request.user.id],
     )
-    return { onlineEnabled: false, plans: plans.rows.map(publicPlan), payments: payments.rows.map(publicPayment) }
+    const onlineEnabled = plans.rows.length > 0 && nedarimEnabledFor(app.nedarim, request.user)
+    return { onlineEnabled, plans: plans.rows.map(publicPlan), payments: payments.rows.map(publicPayment) }
+  })
+
+  // פתיחת תשלום מקוון: המסלול ומספר התשלומים מגיעים מהדפדפן; הסכום והתקופה נקבעים כאן בלבד
+  app.post('/billing/orders', { preHandler: requireAccount }, async (request, reply) => {
+    if (!nedarimEnabledFor(app.nedarim, request.user)) return reply.code(403).send({ error: 'תשלום מקוון אינו זמין כרגע' })
+    const { planId, installments = 1 } = request.body || {}
+    if (!UUID_PATTERN.test(planId || '')) return reply.code(400).send({ error: 'יש לבחור מסלול' })
+    const plan = (await pool.query('SELECT * FROM plans WHERE id = $1 AND active', [planId])).rows[0]
+    if (!plan) return reply.code(404).send({ error: 'המסלול לא נמצא' })
+    if (!intInRange(installments, 1, plan.max_installments)
+      || (installments > 1 && plan.price_agorot / installments < MIN_INSTALLMENT_AGOROT)) {
+      return reply.code(400).send({ error: 'מספר התשלומים אינו תקין' })
+    }
+    const recent = await pool.query(
+      `SELECT count(*)::int AS n FROM payments WHERE user_id = $1 AND provider = $2 AND created_at > now() - interval '1 hour'`,
+      [request.user.id, NEDARIM_PROVIDER],
+    )
+    if (recent.rows[0].n >= MAX_PENDING_ORDERS_PER_HOUR) return reply.code(429).send({ error: 'יותר מדי ניסיונות תשלום. נסו שוב בעוד שעה' })
+
+    const token = createCallbackToken()
+    const payment = await createPendingPayment(pool, {
+      userId: request.user.id, plan, method: 'online', provider: NEDARIM_PROVIDER,
+      installments, callbackTokenHash: hashToken(token),
+    })
+    const created = await createNedarimTransaction({
+      nedarim: app.nedarim, payment, user: request.user, token, fetchImpl: app.nedarimFetch,
+    })
+    if (!created.ok) {
+      request.log.error({ paymentId: payment.id, nedarim: created.message }, 'פתיחת עסקה בנדרים נכשלה')
+      await pool.query(`UPDATE payments SET status = 'cancelled', cancelled_at = now() WHERE id = $1 AND status = 'pending'`, [payment.id])
+      return reply.code(502).send({ error: 'לא ניתן לפתוח תשלום כרגע. נסו שוב מאוחר יותר' })
+    }
+    await pool.query('UPDATE payments SET provider_order_id = $2 WHERE id = $1', [payment.id, created.transactionId])
+    return { success: true, paymentId: payment.id, transactionId: created.transactionId, key: created.key }
+  })
+
+  // מצב תשלום של המשתמש עצמו: הדף שואל אחרי התשלום אם העדכון מנדרים כבר הגיע
+  app.get('/billing/orders/:id', { preHandler: requireAccount }, async (request, reply) => {
+    if (!UUID_PATTERN.test(request.params.id)) return reply.code(400).send({ error: 'מזהה לא תקין' })
+    const { rows } = await pool.query(
+      `SELECT status, EXISTS (SELECT 1 FROM payment_events e WHERE e.payment_id = p.id AND e.kind = 'review' AND e.resolved_at IS NULL) AS review
+       FROM payments p WHERE id = $1 AND user_id = $2`,
+      [request.params.id, request.user.id],
+    )
+    if (rows.length === 0) return reply.code(404).send({ error: 'התשלום לא נמצא' })
+    return { status: rows[0].status, review: rows[0].review }
+  })
+
+  // העדכון מנדרים (שרת אל שרת, בלי התחברות). הזיהוי: מפתח אקראי בכתובת, שנשלח לנדרים בלבד, וכתובת המקור
+  app.post(CALLBACK_PATH, async (request, reply) => {
+    const { paymentId, token } = request.params
+    const payment = UUID_PATTERN.test(paymentId)
+      ? (await pool.query('SELECT * FROM payments WHERE id = $1 AND provider = $2', [paymentId, NEDARIM_PROVIDER])).rows[0]
+      : null
+    if (!payment || !tokenMatches(token, payment.callback_token_hash)) return reply.code(404).send({ error: 'לא נמצא' })
+    const ip = clientIp(request)
+    const result = await handleCallback({ pool, nedarim: app.nedarim, payment, body: request.body || {}, ip })
+    request.log.info({ paymentId, ...result }, 'עדכון מנדרים')
+    if (result.outcome === 'confirmed') {
+      await pool.query(
+        'INSERT INTO audit_log (actor_id, action, entity, entity_id, after) VALUES (NULL, \'online_payment\', \'user\', $1, $2)',
+        [payment.user_id, { paymentId, amountAgorot: payment.amount_agorot, installments: payment.installments }],
+      )
+    }
+    return { received: true }
   })
 }
 
@@ -68,21 +140,73 @@ export async function adminBillingRoutes(app) {
     if (!name) return reply.code(400).send({ error: 'חסר שם למסלול' })
     if (!intInRange(body.priceAgorot, 1, MAX_AMOUNT_AGOROT)) return reply.code(400).send({ error: 'המחיר אינו תקין' })
     if (!intInRange(body.durationDays, 1, 3660)) return reply.code(400).send({ error: 'מספר הימים אינו תקין' })
+    const maxInstallments = body.maxInstallments ?? 1
+    if (!intInRange(maxInstallments, 1, 36)) return reply.code(400).send({ error: 'מספר התשלומים אינו תקין' })
     const { rows } = await pool.query(
-      'INSERT INTO plans (name, price_agorot, duration_days) VALUES ($1, $2, $3) RETURNING *',
-      [name, body.priceAgorot, body.durationDays],
+      'INSERT INTO plans (name, price_agorot, duration_days, max_installments) VALUES ($1, $2, $3, $4) RETURNING *',
+      [name, body.priceAgorot, body.durationDays, maxInstallments],
     )
     await audit(pool, request.user.id, 'create', 'plan', rows[0].id, publicPlan(rows[0]))
     return { success: true, plan: publicPlan(rows[0]) }
   })
 
-  // מחיר ותקופה לא משתנים במסלול קיים (כדי לא לבלבל רשומות קודמות): משביתים ויוצרים חדש
+  // מחיר ותקופה לא משתנים במסלול קיים (כדי לא לבלבל רשומות קודמות): משביתים ויוצרים חדש.
+  // הפעלה ומספר התשלומים המרבי אפשר לשנות
   app.patch('/plans/:id', async (request, reply) => {
-    if (typeof request.body?.active !== 'boolean') return reply.code(400).send({ error: 'אין מה לעדכן' })
-    const { rows } = await pool.query('UPDATE plans SET active = $2 WHERE id = $1 RETURNING *', [request.params.id, request.body.active])
+    const { active, maxInstallments } = request.body || {}
+    if (typeof active !== 'boolean' && maxInstallments === undefined) return reply.code(400).send({ error: 'אין מה לעדכן' })
+    if (maxInstallments !== undefined && !intInRange(maxInstallments, 1, 36)) return reply.code(400).send({ error: 'מספר התשלומים אינו תקין' })
+    const { rows } = await pool.query(
+      'UPDATE plans SET active = COALESCE($2, active), max_installments = COALESCE($3, max_installments) WHERE id = $1 RETURNING *',
+      [request.params.id, typeof active === 'boolean' ? active : null, maxInstallments ?? null],
+    )
     if (rows.length === 0) return reply.code(404).send({ error: 'המסלול לא נמצא' })
-    await audit(pool, request.user.id, 'update', 'plan', rows[0].id, { active: rows[0].active })
+    await audit(pool, request.user.id, 'update', 'plan', rows[0].id, { active: rows[0].active, maxInstallments: rows[0].max_installments })
     return { success: true, plan: publicPlan(rows[0]) }
+  })
+
+  // עדכוני תשלום שממתינים לבדיקת מנהל (למשל כשחסר פרט, או שהכתובת של השולח לא מוכרת)
+  app.get('/payment-events', async () => {
+    const { rows } = await pool.query(
+      `SELECT e.id, e.reason, e.data, e.created_at, p.id AS payment_id, p.status, p.user_id, p.payer_name, p.plan_name, p.amount_agorot, p.installments
+       FROM payment_events e JOIN payments p ON p.id = e.payment_id
+       WHERE e.kind = 'review' AND e.resolved_at IS NULL ORDER BY e.created_at DESC LIMIT 100`,
+    )
+    return {
+      events: rows.map(row => ({
+        id: row.id, reason: row.reason, data: row.data, createdAt: row.created_at, paymentId: row.payment_id, paymentStatus: row.status,
+        userId: row.user_id, payerName: row.payer_name, planName: row.plan_name, amountAgorot: row.amount_agorot, installments: row.installments,
+      })),
+    }
+  })
+
+  // אישור ידני אחרי שהמנהל בדק בממשק נדרים שהכסף התקבל, או סגירה בלי אישור
+  app.post('/payment-events/:id/:decision', async (request, reply) => {
+    const { id, decision } = request.params
+    if (decision !== 'approve' && decision !== 'dismiss') return reply.code(404).send({ error: 'לא נמצא' })
+    const result = await withTransaction(pool, async client => {
+      const event = (await client.query(
+        `SELECT * FROM payment_events WHERE id = $1 AND kind = 'review' AND resolved_at IS NULL FOR UPDATE`, [id],
+      )).rows[0]
+      if (!event) return { ok: false, reason: 'not_found', rollback: true }
+      const payment = (await client.query('SELECT * FROM payments WHERE id = $1', [event.payment_id])).rows[0]
+      if (decision === 'approve') {
+        const confirmed = await confirmWithClient(client, {
+          paymentId: payment.id, amountAgorot: payment.amount_agorot, provider: payment.provider,
+          transactionId: event.data.ID || `manual-review-${event.id}`,
+        })
+        if (!confirmed.ok) return { ...confirmed, rollback: true }
+        await client.query('UPDATE payment_events SET resolved_at = now(), resolved_by = $2 WHERE payment_id = $1 AND resolved_at IS NULL', [payment.id, request.user.id])
+      } else {
+        await client.query('UPDATE payment_events SET resolved_at = now(), resolved_by = $2 WHERE id = $1', [id, request.user.id])
+      }
+      await audit(client, request.user.id, decision === 'approve' ? 'approve_payment' : 'dismiss_payment_event', 'user', payment.user_id, { paymentId: payment.id, reason: event.reason })
+      return { ok: true }
+    })
+    if (!result.ok) {
+      return reply.code(result.reason === 'not_found' ? 404 : 409).send({ error: result.reason === 'not_found' ? 'הרשומה לא נמצאה' : 'לא ניתן לאשר את התשלום הזה' })
+    }
+    return { success: true }
   })
 
   app.get('/users/:id/payments', async request => {

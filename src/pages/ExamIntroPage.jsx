@@ -1,10 +1,11 @@
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { GENERAL_EXAM_SUBJECT } from '../data/learningTracks'
+import { displaySubject } from '../utils/topicDisplay'
 
 export default function ExamIntroPage() {
   const navigate = useNavigate()
-  const { quizQuestions, selectedSubject, selectedLevel, beginExamSession } = useApp()
+  const { quizQuestions, selectedGrade, selectedSubject, selectedLevel, beginExamSession } = useApp()
 
   if (!quizQuestions || quizQuestions.length === 0) {
     return <Navigate to="/track" replace />
@@ -36,7 +37,7 @@ export default function ExamIntroPage() {
         <div className="grid gap-4 md:grid-cols-3">
           <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
             <div className="text-sm font-semibold text-slate-500">נושא</div>
-            <div className="mt-2 text-xl font-bold text-slate-950">{selectedSubject}</div>
+            <div className="mt-2 text-xl font-bold text-slate-950">{displaySubject(selectedGrade, selectedSubject)}</div>
           </div>
           <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
             <div className="text-sm font-semibold text-slate-500">רמה</div>

@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import { createPool } from '../src/db.js'
 import { migrate } from '../src/migrate.js'
 import { applyAllContentPatches, applyContentPatch } from '../src/contentPatch.js'
-import { buildApp } from '../src/app.js'
+import { buildApp, redactUrl } from '../src/app.js'
+import { nedarimEnabledFor, readNedarimConfig } from '../src/nedarim.js'
 import { hashPassword, verifyPassword } from '../src/password.js'
 import { clientIp, isCloudflareAddress } from '../src/limiter.js'
 import { config } from '../src/config.js'
@@ -1034,10 +1035,11 @@ describe('הגדרות האתר ותיקוני תוכן', () => {
   })
 
   test('כל סבבי התיקונים האמיתיים רצים לפי הסדר, פעם אחת', async () => {
-    const [first, second] = await applyAllContentPatches(pool)
+    const [first, second, third] = await applyAllContentPatches(pool)
     assert.ok(first.expected > 300)
     assert.equal(second.expected, 13)
-    assert.deepEqual(await applyAllContentPatches(pool), [null, null])
+    assert.equal(third.expected, 18)
+    assert.deepEqual(await applyAllContentPatches(pool), [null, null, null])
   })
 })
 
@@ -1107,6 +1109,230 @@ describe('הגדרות מנוי: ימי ניסיון ואורך מנוי', () =>
     // מנוי שהסתיים אינו "ממתין לפתיחה"
     await admin.call('PATCH', `/api/admin/users/${body.id}`, { subscriptionStatus: 'expired' })
     assert.equal((await user.call('GET', '/api/auth/me')).body.user.subscription.awaitingAccess, undefined)
+  })
+})
+
+describe('תשלום מקוון דרך נדרים פלוס', () => {
+  const NEDARIM_IP = '18.196.146.117'
+  const NEDARIM = {
+    mosad: '7000000', apiValid: 'test-valid', testEmails: [], errorEmail: '', callbackIps: [NEDARIM_IP], publicUrl: 'https://site.example',
+  }
+  let payApp
+  const sent = []
+  let nextOrder = 900
+  let nedarimDown = false
+  let planId
+
+  const fakeFetch = async (url, options) => {
+    sent.push({ url, body: new URLSearchParams(options.body) })
+    const data = nedarimDown ? { Status: 'Error', Message: 'תקלה' } : { Status: 'OK', ID: String(++nextOrder), Key: 'abcd1234' }
+    return { ok: true, status: 200, text: async () => JSON.stringify(data) }
+  }
+
+  // לקוח מול השרת שבו התשלום המקוון דולק
+  const payClient = () => {
+    let cookie = ''
+    return {
+      async call(method, url, payload) {
+        const response = await payApp.inject({ method, url, payload, headers: { ...ORIGIN, ...(cookie ? { cookie } : {}) } })
+        const set = response.headers['set-cookie']
+        if (set) cookie = String(Array.isArray(set) ? set[0] : set).split(';')[0]
+        return { status: response.statusCode, body: response.json() }
+      },
+    }
+  }
+
+  const buyer = async email => {
+    const user = payClient()
+    const response = await user.call('POST', '/api/auth/register', student({ email, firstName: 'קונה', lastName: email.split('@')[0], phone: '050-1234567' }))
+    assert.equal(response.status, 200)
+    return user
+  }
+
+  const subscriptionOf = async email => (await pool.query('SELECT subscription_status, subscription_until FROM users WHERE email = $1', [email])).rows[0]
+
+  const order = async (user, installments = 1) => {
+    const response = await user.call('POST', '/api/billing/orders', { planId, installments, amountAgorot: 1 })
+    assert.equal(response.status, 200, JSON.stringify(response.body))
+    const request = sent.at(-1).body
+    return { ...response.body, request, path: new URL(request.get('CallBack')).pathname }
+  }
+
+  // העדכון מגיע מהשרת של נדרים: בלי Origin ובלי עוגייה
+  const callback = async (path, body, ip = NEDARIM_IP) => {
+    const response = await payApp.inject({ method: 'POST', url: path, payload: body, headers: { 'cf-connecting-ip': ip, host: 'site.example' } })
+    return response.statusCode
+  }
+
+  const success = (created, extra = {}) => ({
+    Status: 'OK', ID: `h-${created.transactionId}`, TransactionId: created.transactionId, Confirmation: '0012345',
+    Amount: '120', Currency: '1', Zeout: '123456789', LastNum: '4321', ...extra,
+  })
+
+  const paymentRow = async id => (await pool.query('SELECT * FROM payments WHERE id = $1', [id])).rows[0]
+  const reasons = async id => (await pool.query('SELECT reason FROM payment_events WHERE payment_id = $1 ORDER BY created_at, reason', [id])).rows.map(row => row.reason)
+
+  before(async () => {
+    payApp = await buildApp({ pool, rateLimitMax: 5000, authRateLimitMax: 5000, nedarim: NEDARIM, nedarimFetch: fakeFetch })
+    planId = (await pool.query(
+      "INSERT INTO plans (name, price_agorot, duration_days, max_installments) VALUES ('חודשיים', 12000, 60, 3) RETURNING id",
+    )).rows[0].id
+  })
+  after(async () => {
+    await payApp.close()
+    await pool.query('UPDATE plans SET active = false WHERE id = $1', [planId])
+  })
+
+  test('כבוי כשאין הגדרות: אין תשלום מקוון ואי אפשר לפתוח הזמנה', async () => {
+    const c = client()
+    await c.call('POST', '/api/auth/register', student({ email: 'off@example.com', firstName: 'כבוי' }))
+    assert.equal((await c.call('GET', '/api/billing')).body.onlineEnabled, false)
+    assert.equal((await c.call('POST', '/api/billing/orders', { planId })).status, 403)
+  })
+
+  test('מתי התשלום דולק', () => {
+    const user = { role: 'student', email: 'Tester@Example.com' }
+    assert.equal(nedarimEnabledFor(NEDARIM, user), true)
+    assert.equal(nedarimEnabledFor({ ...NEDARIM, apiValid: '' }, user), false)
+    assert.equal(nedarimEnabledFor({ ...NEDARIM, publicUrl: 'http://localhost:5180' }, user), false)
+    assert.equal(nedarimEnabledFor(NEDARIM, { role: 'admin', email: 'a@example.com' }), false)
+    // רשימת בודקים: רק הם
+    assert.equal(nedarimEnabledFor({ ...NEDARIM, testEmails: ['tester@example.com'] }, user), true)
+    assert.equal(nedarimEnabledFor({ ...NEDARIM, testEmails: ['other@example.com'] }, user), false)
+    // מוסד הבדיקות (כרטיסי טסט) לעולם לא פתוח לכולם
+    assert.equal(nedarimEnabledFor({ ...NEDARIM, mosad: '0' }, user), false)
+    assert.equal(nedarimEnabledFor({ ...NEDARIM, mosad: '0', testEmails: ['tester@example.com'] }, user), true)
+    assert.deepEqual(readNedarimConfig({}, 'https://x.example').callbackIps, ['18.196.146.117', '18.194.219.73'])
+  })
+
+  test('פתיחת תשלום: הסכום והתקופה מהמסלול, ולא מהדפדפן', async () => {
+    const user = await buyer('buy1@example.com')
+    const billing = await user.call('GET', '/api/billing')
+    assert.equal(billing.body.onlineEnabled, true)
+    assert.equal(billing.body.plans.find(plan => plan.id === planId).maxInstallments, 3)
+
+    const created = await order(user, 3)
+    assert.equal(created.request.get('Amount'), '120')
+    assert.equal(created.request.get('Tashlumim'), '3')
+    assert.equal(created.request.get('PaymentType'), 'Ragil')
+    assert.equal(created.request.get('Phone'), '0501234567')
+    assert.equal(created.request.get('Param2'), created.paymentId)
+    assert.equal(created.key, 'abcd1234')
+    const row = await paymentRow(created.paymentId)
+    assert.equal(row.amount_agorot, 12000)
+    assert.equal(row.duration_days, 60)
+    assert.equal(row.installments, 3)
+    assert.equal(row.status, 'pending')
+    assert.equal(row.provider_order_id, created.transactionId)
+    // המפתח שבכתובת לא נשמר כמו שהוא
+    assert.ok(!JSON.stringify(row).includes(created.path.split('/').at(-1)))
+
+    assert.equal((await user.call('POST', '/api/billing/orders', { planId, installments: 4 })).status, 400)
+    assert.equal((await user.call('POST', '/api/billing/orders', { planId, installments: 0 })).status, 400)
+    assert.equal((await user.call('POST', '/api/billing/orders', { planId: 'x' })).status, 400)
+  })
+
+  test('עדכון תקין פותח מנוי פעם אחת בלבד', async () => {
+    const user = await buyer('buy2@example.com')
+    const created = await order(user)
+
+    // בלי המפתח הנכון אין כלום
+    assert.equal(await callback(created.path.replace(/[^/]+$/, 'wrong-token'), success(created)), 404)
+    assert.equal((await paymentRow(created.paymentId)).status, 'pending')
+
+    assert.equal(await callback(created.path, success(created)), 200)
+    const paid = await paymentRow(created.paymentId)
+    assert.equal(paid.status, 'paid')
+    assert.equal(paid.provider_transaction_id, `h-${created.transactionId}`)
+    const first = await subscriptionOf('buy2@example.com')
+    assert.equal(first.subscription_status, 'active')
+    assert.ok(new Date(first.subscription_until).getTime() >= Date.now() + 59 * 86400000)
+
+    assert.equal(await callback(created.path, success(created)), 200)
+    assert.equal(new Date((await subscriptionOf('buy2@example.com')).subscription_until).getTime(), new Date(first.subscription_until).getTime())
+    assert.equal((await user.call('GET', `/api/billing/orders/${created.paymentId}`)).body.status, 'paid')
+
+    // תלמיד אחר לא רואה את התשלום
+    const other = await buyer('buy3@example.com')
+    assert.equal((await other.call('GET', `/api/billing/orders/${created.paymentId}`)).status, 404)
+  })
+
+  test('עדכון שחסר בו משהו או שלא תואם לא פותח מנוי, ונשמר לבדיקה בלי ת"ז', async () => {
+    const user = await buyer('buy4@example.com')
+    const cases = [
+      ['unknown_ip', {}, '203.0.113.9'],
+      ['missing_amount', { Amount: undefined }],
+      ['amount_mismatch', { Amount: '1' }],
+      ['temporary', { Confirmation: '' }],
+      ['order_mismatch', { TransactionId: '1' }],
+      ['missing_id', { ID: undefined }],
+      ['currency', { Currency: '2' }],
+    ]
+    for (const [reason, extra, ip] of cases) {
+      const created = await order(user)
+      assert.equal(await callback(created.path, success(created, extra), ip), 200, reason)
+      assert.equal(await callback(created.path, success(created, extra), ip), 200, reason)
+      assert.equal((await paymentRow(created.paymentId)).status, 'pending', reason)
+      assert.deepEqual(await reasons(created.paymentId), [reason])
+      assert.equal((await user.call('GET', `/api/billing/orders/${created.paymentId}`)).body.review, true)
+    }
+    const saved = (await pool.query('SELECT data FROM payment_events')).rows.map(row => row.data)
+    assert.ok(saved.every(data => !('Zeout' in data) && !('LastNum' in data)))
+  })
+
+  test('סירוב נרשם, ושלב ביניים של קאפצ\'ה לא', async () => {
+    const user = await buyer('buy5@example.com')
+    const created = await order(user)
+    await callback(created.path, { Status: 'Error', Message: 'נא לאמת', BackMessage: 'NEED CAPTCHA' })
+    assert.deepEqual(await reasons(created.paymentId), [])
+    await callback(created.path, { Status: 'Error', Message: 'סירוב<br/>כרטיס', ErrorCode: '005' })
+    assert.deepEqual(await reasons(created.paymentId), ['declined'])
+    assert.equal((await paymentRow(created.paymentId)).status, 'pending')
+  })
+
+  test('מנהל מאשר או סוגר עדכון שממתין, ותלמיד לא יכול', async () => {
+    const user = await buyer('buy6@example.com')
+    const created = await order(user)
+    await callback(created.path, success(created, { Amount: undefined }))
+    assert.equal((await user.call('GET', '/api/admin/payment-events')).status, 403)
+
+    const admin = payClient()
+    await admin.call('POST', '/api/auth/login', { identifier: 'admin@example.com', password: 'admin-pass-123' })
+    const open = await admin.call('GET', '/api/admin/payment-events')
+    const event = open.body.events.find(item => item.paymentId === created.paymentId)
+    assert.equal(event.reason, 'missing_amount')
+    assert.equal(event.amountAgorot, 12000)
+    assert.equal((await admin.call('POST', `/api/admin/payment-events/${event.id}/approve`, {})).status, 200)
+    assert.equal((await paymentRow(created.paymentId)).status, 'paid')
+    assert.equal((await subscriptionOf('buy6@example.com')).subscription_status, 'active')
+    assert.equal((await admin.call('POST', `/api/admin/payment-events/${event.id}/approve`, {})).status, 404)
+
+    const second = await order(user)
+    await callback(second.path, success(second, { Confirmation: '' }))
+    const next = (await admin.call('GET', '/api/admin/payment-events')).body.events.find(item => item.paymentId === second.paymentId)
+    assert.equal((await admin.call('POST', `/api/admin/payment-events/${next.id}/dismiss`, {})).status, 200)
+    assert.equal((await paymentRow(second.paymentId)).status, 'pending')
+
+    // שינוי מספר התשלומים במסלול קיים
+    const patched = await admin.call('PATCH', `/api/admin/plans/${planId}`, { maxInstallments: 4 })
+    assert.equal(patched.body.plan.maxInstallments, 4)
+    assert.equal(patched.body.plan.active, true)
+    assert.equal((await admin.call('PATCH', `/api/admin/plans/${planId}`, { maxInstallments: 99 })).status, 400)
+  })
+
+  test('כשנדרים לא זמינים ההזמנה מבוטלת', async () => {
+    const user = await buyer('buy7@example.com')
+    nedarimDown = true
+    const response = await user.call('POST', '/api/billing/orders', { planId })
+    nedarimDown = false
+    assert.equal(response.status, 502)
+    const { rows } = await pool.query("SELECT p.status FROM payments p JOIN users u ON u.id = p.user_id WHERE u.email = 'buy7@example.com'")
+    assert.deepEqual(rows.map(row => row.status), ['cancelled'])
+  })
+
+  test('המפתח שבכתובת העדכון לא נרשם בלוגים', () => {
+    assert.equal(redactUrl('/api/billing/nedarim/callback/abc/SECRET-token_1'), '/api/billing/nedarim/callback/abc/[מוסתר]')
+    assert.equal(redactUrl('/api/billing'), '/api/billing')
   })
 })
 

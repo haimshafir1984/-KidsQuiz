@@ -1,5 +1,6 @@
 // הגדרות האתר (קטגוריות מוסתרות ושאלות ההתנסות): נרמול וקיבוץ. משמש את הדפדפן ואת השרת
 import defaults from '../data/siteDefaults.js'
+import { displaySubject } from './topicDisplay.js'
 
 export const GRADE_VALUES = ['grade-8', 'grade-12', 'thinking-challenge']
 export const MAX_DEMO_QUESTIONS = 24
@@ -28,7 +29,8 @@ export function countContent(questions, hiddenGrades) {
     const visible = places.filter(place => GRADE_VALUES.includes(place.grade) && !hiddenGrades.includes(place.grade))
     if (visible.length === 0) continue
     total += 1
-    visible.forEach(place => topics.add(place.subject))
+    // נושא ישן ונושא חדש שאוחדו בתצוגה נספרים כנושא אחד
+    visible.forEach(place => topics.add(displaySubject(place.grade, place.subject)))
   }
   return { questions: total, topics: topics.size }
 }

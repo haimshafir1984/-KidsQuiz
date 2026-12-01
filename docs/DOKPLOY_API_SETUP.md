@@ -39,6 +39,9 @@ ADMIN_SESSION_DAYS=7    # כמה ימים מנהל נשאר מחובר
 TRIAL_DAYS=180          # ברירת מחדל בלבד; ימי הניסיון נקבעים בניהול. לא לשנות אחרי שיש נרשמים (ר' BILLING.md)
 TRUST_CLOUDFLARE_ONLY=true  # פעיל בפרודקשן מאז 25.11.2026 (אומת ב-/api/admin/diagnostics/client-ip): מאמין לכתובת הלקוח רק כשהחיבור מ-Cloudflare
 TURNSTILE_SECRET=...    # רק אחרי יצירת ווידג'ט Turnstile (ר' למטה). ריק = הרשמה בלי Turnstile
+NEDARIM_MOSAD=...       # תשלום בנדרים פלוס. כבוי בלי שני המשתנים. סדר בדיקה ב-BILLING.md
+NEDARIM_API_VALID=...
+NEDARIM_TEST_EMAILS=... # בזמן בדיקה: רק החשבונות האלה רואים תשלום
 ```
 
 הערות:

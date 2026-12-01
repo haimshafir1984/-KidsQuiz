@@ -28,7 +28,7 @@ const SLIDES = [
   {
     id: 'question-multiple',
     eyebrow: 'שאלה לדוגמה',
-    title: 'שאלה אמריקאית עם משוב מיידי',
+    title: 'שאלה אמריקאית עם משוב מידי',
     description:
       'המסך נשאר ממוקד בשאלה, עם התקדמות ברורה ותשובות גדולות שקל לבחור. פשוט, נעים ומעודד להמשיך.',
     tone: 'from-slate-700 via-blue-700 to-teal-700',

@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, BookOpen, GraduationCap, Home, LogOut, Menu, UserCircle2, X } from 'lucide-react'
 import { useApp } from '../../context/AppContext'
 import { getGradeConfig } from '../../data/learningTracks'
+import { displaySubject } from '../../utils/topicDisplay'
 
 export default function Header() {
   const { user, userDisplayName, mode, logout, selectedGrade, selectedSubject } = useApp()
@@ -105,7 +106,7 @@ export default function Header() {
             <div className="text-right">
               <div className="text-base font-semibold text-slate-900">{userDisplayName}</div>
               <div className="text-sm text-slate-600">
-                {[gradeLabel, selectedSubject].filter(Boolean).join(' | ') || (isAdmin ? 'מנהל מערכת' : '')}
+                {[gradeLabel, displaySubject(selectedGrade, selectedSubject)].filter(Boolean).join(' | ') || (isAdmin ? 'מנהל מערכת' : '')}
               </div>
             </div>
 

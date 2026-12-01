@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, Home } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { GENERAL_EXAM_SUBJECT } from '../data/learningTracks'
+import { displayTitle } from '../utils/topicDisplay'
 import {
   evaluateQuestionAnswer,
   formatCorrectAnswer,
@@ -594,7 +595,7 @@ export default function QuizPage() {
     <div className="page-shell gap-4">
       <header className="sticky top-0 z-30 -mx-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-b-2xl bg-slate-50/95 px-2 py-2 backdrop-blur">
         <span className="rounded-full bg-white px-4 py-2 text-base font-extrabold text-blue-700 shadow-[0_2px_8px_rgba(37,99,235,0.12)]">
-          {selectedSubject}{selectedLevel ? ` | ${selectedLevel}` : ''}
+          {displayTitle(selectedGrade, selectedSubject, selectedLevel)}
         </span>
         <div className="flex flex-wrap items-center gap-2">
           {selectedActivity === 'exam' && (

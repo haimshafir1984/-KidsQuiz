@@ -6,6 +6,7 @@ import { useDialogA11y } from '../components/shared/useDialogA11y'
 import ConfirmDialog from '../components/shared/ConfirmDialog'
 import PaymentsPanel from './admin/PaymentsPanel'
 import PlansManager from './admin/PlansManager'
+import PaymentReviews from './admin/PaymentReviews'
 import SubscriptionDefaults from './admin/SubscriptionDefaults'
 import StudentAccessFields from './admin/StudentAccessFields'
 
@@ -268,6 +269,7 @@ export default function AdminUsers({ stats }) {
       </section>
 
       {API_ENABLED && <SubscriptionDefaults settings={subscriptionSettings} onSaved={setSubscriptionSettings} />}
+      {API_ENABLED && <PaymentReviews />}
       {API_ENABLED && <PlansManager />}
 
       <section className="edu-card p-0 overflow-hidden">

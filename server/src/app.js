@@ -13,8 +13,13 @@ import adminRoutes from './routes/admin.js'
 import { adminBillingRoutes, userBillingRoutes } from './routes/billing.js'
 import { adminTrackRoutes, userTrackRoutes } from './routes/tracks.js'
 import { adminSiteRoutes, publicSiteRoutes } from './routes/site.js'
+import { CALLBACK_ROUTE, readNedarimConfig } from './nedarim.js'
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+
+// המפתח שבכתובת העדכון מנדרים לא נרשם בלוגים
+export const redactUrl = url => String(url || '').replace(/(\/billing\/nedarim\/callback\/[^/?]+\/)[^/?]+/, '$1[מוסתר]')
+const logRequest = request => ({ method: request.method, url: redactUrl(request.url), host: request.hostname, remoteAddress: request.ip })
 
 export async function buildApp({
   pool, logger = false,
@@ -24,8 +29,11 @@ export async function buildApp({
   loginMaxPerIpAccount = 8, loginMaxPerAccount = 50,
   verifyTurnstile = verifyTurnstileToken,
   cloudflareOnly = config.cloudflareOnly,
+  // תשלום מקוון: כבוי כל עוד NEDARIM_MOSAD ו-NEDARIM_API_VALID לא מוגדרים
+  nedarim = readNedarimConfig(process.env, config.publicUrl),
+  nedarimFetch = fetch,
 }) {
-  const app = Fastify({ logger, trustProxy: true, bodyLimit: 1024 * 1024 })
+  const app = Fastify({ logger: logger === true ? { serializers: { req: logRequest } } : logger, trustProxy: true, bodyLimit: 1024 * 1024 })
 
   await app.register(helmet, { contentSecurityPolicy: false })
   await app.register(cookie)
@@ -36,6 +44,8 @@ export async function buildApp({
   app.decorate('loginLimiter', createAttemptLimiter({ maxPerIpAccount: loginMaxPerIpAccount, maxPerAccount: loginMaxPerAccount }))
   app.decorate('verifyTurnstile', verifyTurnstile)
   app.decorate('cloudflareOnly', cloudflareOnly)
+  app.decorate('nedarim', nedarim)
+  app.decorate('nedarimFetch', nedarimFetch)
   app.decorateRequest('user', null)
 
   // זיהוי המשתמש מהעוגייה בכל בקשה
@@ -46,6 +56,8 @@ export async function buildApp({
   // הגנת CSRF: בקשות שמשנות נתונים חייבות להגיע מהאתר עצמו (בדיקת Origin/Referer מול המארח)
   app.addHook('preHandler', async (request, reply) => {
     if (SAFE_METHODS.has(request.method)) return
+    // העדכון מנדרים מגיע מהשרת שלהם, בלי Origin ובלי עוגייה. הוא מאומת לפי מפתח בכתובת וכתובת מקור
+    if (request.routeOptions.url === CALLBACK_ROUTE) return
     const source = request.headers.origin || request.headers.referer
     if (!source) return reply.code(403).send({ error: 'בקשה לא תקינה' })
     let sourceHost = ''

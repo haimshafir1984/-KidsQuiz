@@ -12,6 +12,9 @@ const ACTION_LABELS = {
   reset_password: 'איפוס סיסמה',
   record_payment: 'רישום תשלום',
   cancel_payment: 'ביטול רישום תשלום',
+  online_payment: 'תשלום מקוון',
+  approve_payment: 'אישור תשלום מקוון',
+  dismiss_payment_event: 'סגירת עדכון תשלום',
 }
 const ENTITY_LABELS = { question: 'שאלה', user: 'משתמש', track: 'נושא', settings: 'הגדרות', plan: 'מסלול מנוי' }
 

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { X } from 'lucide-react'
 import { groupDemoQuestions } from '../../utils/siteSettings'
+import { displayLevel, displaySubject } from '../../utils/topicDisplay'
 import {
   SELF_CHECK_KNOWN,
   SELF_CHECK_UNKNOWN,
@@ -152,7 +153,7 @@ export default function DemoTryout({ questions, onClose }) {
                   className={`demo-modal__tab ${item === topic ? 'demo-modal__tab--active' : ''}`}
                   onClick={() => chooseTopic(index)}
                 >
-                  {item.subject}
+                  {displaySubject(item.subtopics[0]?.questions[0]?.grade, item.subject)}
                 </button>
               ))}
             </div>
@@ -169,7 +170,7 @@ export default function DemoTryout({ questions, onClose }) {
                       className={`demo-modal__tab ${item === subtopic ? 'demo-modal__tab--active' : ''}`}
                       onClick={() => setSubtopicIndex(index)}
                     >
-                      {item.level || 'כללי'}
+                      {displayLevel(item.questions[0]?.grade, topic.subject, item.level) || 'כללי'}
                     </button>
                   ))}
                 </div>

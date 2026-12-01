@@ -3,6 +3,8 @@ import contentFixes from '../data/contentFixes'
 import seedQuestions from '../data/seedQuestions'
 import siteDefaults from '../data/siteDefaults'
 import contentFixesRound2 from '../data/contentFixesRound2'
+import contentFixesRound3 from '../data/contentFixesRound3'
+import { CONTENT_ROUNDS } from '../data/contentRounds'
 import { applyContentFixes, applyContentRounds, pendingRounds, CONTENT_FIXES_VERSION } from './contentFixes'
 import { evaluateQuestionAnswer } from './questionAnswers'
 import { fuzzyMatch } from './fuzzyMatch'
@@ -11,21 +13,52 @@ import { groupDemoQuestions, normalizeSiteSettings, pickDemoQuestions } from './
 const byId = new Map(seedQuestions.map(question => [question.id, question]))
 const original = item => ({ id: item.id, grade: 'grade-8', subject: 'נושא', ...item.from })
 
+// המצב הצפוי אחרי כל הסבבים: התיקונים מצטברים לפי הסדר, ושאלה שהוסרה בסבב כלשהו לא קיימת
+const removedIds = new Set(CONTENT_ROUNDS.flatMap(round => round.fixes.removals.map(item => item.id)))
+const expected = new Map()
+CONTENT_ROUNDS.forEach(round => round.fixes.updates.forEach(item => expected.set(item.id, { ...expected.get(item.id), ...item.to })))
+
 describe('תיקוני ההגהה', () => {
-  test('המאגר שבקוד כבר מתוקן: הוסרו 95 שאלות, וכל תיקון משני הסבבים הוחל', () => {
-    contentFixes.removals.forEach(item => expect(byId.has(item.id)).toBe(false))
-    const second = new Map(contentFixesRound2.updates.map(item => [item.id, item.to]))
-    contentFixes.updates.forEach(item => expect(byId.get(item.id)).toMatchObject({ ...item.to, ...second.get(item.id) }))
-    contentFixesRound2.updates.forEach(item => expect(byId.get(item.id)).toMatchObject(item.to))
+  test('המאגר שבקוד כבר מתוקן: כל ההסרות והתיקונים מכל הסבבים הוחלו', () => {
+    expect(contentFixes.removals).toHaveLength(95)
+    removedIds.forEach(id => expect(byId.has(id), id).toBe(false))
+    expected.forEach((to, id) => {
+      if (!removedIds.has(id)) expect(byId.get(id), id).toMatchObject(to)
+    })
   })
 
   test('הסבב השני מתחיל מהנוסח שאחרי הסבב הראשון, ומוחל על מי שכבר קיבל את הראשון', () => {
     const afterFirst = contentFixesRound2.updates.map(original)
     const rounds = pendingRounds('proofreading-1')
-    expect(rounds.map(round => round.version)).toEqual(['proofreading-2'])
-    expect(applyContentRounds(afterFirst, rounds).updated).toHaveLength(contentFixesRound2.updates.length)
-    expect(pendingRounds(null)).toHaveLength(2)
+    expect(rounds.map(round => round.version)).toEqual(['proofreading-2', 'proofreading-3'])
+    expect(applyContentRounds(afterFirst, rounds.slice(0, 1)).updated).toHaveLength(contentFixesRound2.updates.length)
+    expect(pendingRounds(null)).toHaveLength(CONTENT_ROUNDS.length)
     expect(pendingRounds(CONTENT_FIXES_VERSION)).toHaveLength(0)
+  })
+
+  test('הסבב השלישי מוחל במלואו על מי שכבר קיבל את שני הראשונים', () => {
+    const afterSecond = [...contentFixesRound3.updates, ...contentFixesRound3.removals].map(original)
+    const result = applyContentRounds(afterSecond, pendingRounds('proofreading-2'))
+    expect(result.updated).toHaveLength(contentFixesRound3.updates.length)
+    expect(result.removed).toHaveLength(contentFixesRound3.removals.length)
+  })
+
+  test('סבב שלישי: שאלות הבחירה, "איפה זה כתוב" והתשובות לפי הלקוחה', () => {
+    for (let n = 1; n <= 5; n += 1) {
+      const question = byId.get(`jw-new-common-${n}`)
+      expect(question.type).toBe('multiple')
+      expect(question.options).toHaveLength(5)
+      expect(question.options.filter(option => question.correct_answer.includes(option))).toHaveLength(1)
+    }
+    const adam = byId.get('jw-new-whereWritten-11')
+    expect(adam.text).toBe('איזה ספר מתחיל במילים "אדם שת אנוש"?')
+    expect(evaluateQuestionAnswer(adam, 'דברי הימים')).toBe(true)
+    expect(evaluateQuestionAnswer(adam, 'בראשית')).toBe(false)
+    expect(evaluateQuestionAnswer(adam, 'חומש בראשית')).toBe(false)
+    // ארבע השאלות שמחכות להבהרה לא השתנו
+    ;[1, 5, 8, 10].forEach(n => expect(byId.get(`jw-new-whereWritten-${n}`).text).toMatch(/^באיזה ספר או חיבור/))
+    expect(evaluateQuestionAnswer(byId.get('tanakh-new-where-4'), 'בתמנת חרס')).toBe(true)
+    expect(byId.get('sh-new-special-3').correct_answer[0]).toBe('בשבת שלפני ראש חודש ניסן')
   })
 
   test('סבב שני: נוסח השבתות קוצר, והתשובות שנוספו מתקבלות', () => {
@@ -61,7 +94,8 @@ describe('תיקוני ההגהה', () => {
   test('כל תשובה ראשית בשאלה פתוחה שתוקנה מתקבלת', () => {
     contentFixes.updates.forEach(item => {
       const question = byId.get(item.id)
-      if (question.type !== 'open') return
+      // שאלה שהוסרה בסבב מאוחר לא נבדקת, ותשובה שסבב מאוחר צמצם נבדקת לפי המצב הסופי
+      if (!question || question.type !== 'open') return
       question.correct_answer.forEach(answer => expect(evaluateQuestionAnswer(question, answer), `${question.text} ← ${answer}`).toBe(true))
     })
   })

@@ -3,24 +3,7 @@ import { useApp } from '../context/AppContext'
 import { GENERAL_EXAM_QUESTION_COUNT } from '../context/appHelpers'
 import { GENERAL_EXAM_SUBJECT, getGradeConfig, SUBJECT_TONES } from '../data/learningTracks'
 import { HOLLAND_QUESTIONS } from '../data/hollandQuestionnaire'
-
-const GROUPS = [
-  { key: 'exam', title: 'מבחן מסכם' },
-  { key: 'new', title: 'נושאים חדשים' },
-  { key: 'jewish', title: 'יהדות' },
-  { key: 'language', title: 'שפה' },
-  { key: 'thinking', title: 'חשיבה ומתמטיקה' },
-  { key: 'quiz', title: 'שאלונים' },
-]
-
-function getGroupKey(subject) {
-  if (subject === GENERAL_EXAM_SUBJECT) return 'exam'
-  if (/ חדש$/.test(subject)) return 'new'
-  if (/תנ"ך|תנך|אבות|שבת|תפילה|דינים|מעגל השנה|יהודית/.test(subject)) return 'jewish'
-  if (/מילולי|אנלוגיות|אנגלית/.test(subject)) return 'language'
-  if (/הולנד|שאלון אישי/.test(subject)) return 'quiz'
-  return 'thinking'
-}
+import { groupSubjectTracks, topicTiles } from '../utils/topicDisplay'
 
 export default function SubjectSelectPage() {
   const navigate = useNavigate()
@@ -89,11 +72,11 @@ export default function SubjectSelectPage() {
     return new Set(placedQuestions.filter(question => question.grade === selectedGrade && question.subject === subject).map(question => question.id)).size
   }
 
-  const groupedTracks = GROUPS
-    .map(group => ({ ...group, items: tracks.filter(track => getGroupKey(track.subject) === group.key) }))
-    .filter(group => group.items.length > 0)
+  const groupedTracks = groupSubjectTracks(tracks)
 
-  function renderCard(track) {
+  function renderCard({ track, title }) {
+    // נושא מאוחד: המשבצות כוללות גם את שאלות הנושא הישן
+    const tiles = topicTiles({ grade: selectedGrade, subject: track.subject, tracks, questions: placedQuestions })
     const styling = SUBJECT_TONES[track.subject] || {
       tone: 'bg-slate-100 text-slate-700',
       hover: 'hover:border-slate-300',
@@ -103,17 +86,16 @@ export default function SubjectSelectPage() {
     const total = countForTrack(track.subject)
     const subtitle = isExam
       ? `${GENERAL_EXAM_QUESTION_COUNT} שאלות מכל הנושאים, 20 דקות, בלי משוב באמצע`
-      : track.levels.length > 0
-        ? `${track.levels.length} ${track.levelsKind === 'subtopic' ? 'תתי-נושאים' : 'רמות'}`
+      : tiles.length > 0
+        ? `${tiles.length} ${track.levelsKind === 'subtopic' ? 'תתי-נושאים' : 'רמות'}`
         : `${total} שאלות`
     const savedPractice = track.subject !== 'שאלון הולנד' && !isExam
-      ? getSavedQuizProgress({
-          grade: selectedGrade,
-          subject: track.subject,
-          level: null,
-          activityType: 'practice',
-        })
-      : null
+      && [{ subject: track.subject, level: null }, ...tiles].some(tile => getSavedQuizProgress({
+        grade: selectedGrade,
+        subject: tile.subject,
+        level: tile.level,
+        activityType: 'practice',
+      }))
 
     return (
       <button
@@ -128,7 +110,7 @@ export default function SubjectSelectPage() {
             {isExam ? '📝' : styling.emoji}
           </div>
           <div className="min-w-0 flex-1">
-            <h3 className="text-xl font-bold text-slate-950">{track.subject}</h3>
+            <h3 className="text-xl font-bold text-slate-950">{title}</h3>
             <p className="mt-1 text-base text-slate-700">{subtitle}</p>
           </div>
           {savedPractice && (
@@ -154,8 +136,15 @@ export default function SubjectSelectPage() {
       {groupedTracks.map(group => (
         <section key={group.key} aria-labelledby={`group-${group.key}`}>
           <h2 id={`group-${group.key}`} className="mb-3 text-2xl font-bold text-slate-900">{group.title}</h2>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-            {group.items.map(renderCard)}
+          <div className="space-y-4">
+            {group.sections.map(section => (
+              <div key={section.key}>
+                {section.title && <h3 className="mb-2 text-lg font-bold text-slate-700">{section.title}</h3>}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+                  {section.items.map(renderCard)}
+                </div>
+              </div>
+            ))}
           </div>
         </section>
       ))}

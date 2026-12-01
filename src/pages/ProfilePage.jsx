@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { BarChart3, BookOpenCheck, Clock3, MapPin, Phone, Save, UserCircle2 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { getActivityLabel, getGradeConfig } from '../data/learningTracks'
+import { displayLevel, displaySubject } from '../utils/topicDisplay'
 import { isProfileComplete } from '../utils/userProfile'
 import PrivacyControls from '../components/shared/PrivacyControls'
 import ChangePassword from '../components/shared/ChangePassword'
@@ -165,10 +166,10 @@ export default function ProfilePage() {
 
                   return (
                     <article key={progress.key} className="rounded-2xl border border-slate-200 bg-gradient-to-l from-white to-sky-50/50 p-4 text-right shadow-sm">
-                      <h3 className="text-lg font-bold text-slate-950">{progress.subject}</h3>
+                      <h3 className="text-lg font-bold text-slate-950">{displaySubject(progress.grade, progress.subject)}</h3>
                       <div className="mt-1 text-base text-slate-700">
                         {gradeLabel}
-                        {progress.level ? ` | ${progress.level}` : ''}
+                        {displayLevel(progress.grade, progress.subject, progress.level) ? ` | ${displayLevel(progress.grade, progress.subject, progress.level)}` : ''}
                         {' | '}
                         {getActivityLabel(progress.activityType)}
                       </div>
@@ -231,12 +232,12 @@ export default function ProfilePage() {
               <div className="mb-4 grid gap-3 sm:grid-cols-2">
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-right">
                   <div className="text-sm font-semibold text-slate-500">פעילות אחרונה</div>
-                  <div className="mt-1 text-lg font-bold text-slate-950">{stats.latest.subject}</div>
+                  <div className="mt-1 text-lg font-bold text-slate-950">{displaySubject(stats.latest.age || stats.latest.grade, stats.latest.subject)}</div>
                   <div className="mt-1 text-sm text-slate-600">{stats.latest.percent}% | {formatDate(stats.latest.date)}</div>
                 </div>
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-right">
                   <div className="text-sm font-semibold text-slate-500">שיא אישי</div>
-                  <div className="mt-1 text-lg font-bold text-slate-950">{stats.best?.subject || '-'}</div>
+                  <div className="mt-1 text-lg font-bold text-slate-950">{displaySubject(stats.best?.age || stats.best?.grade, stats.best?.subject) || '-'}</div>
                   <div className="mt-1 text-sm text-slate-600">{stats.best?.percent ?? 0}%</div>
                 </div>
               </div>
@@ -255,14 +256,14 @@ export default function ProfilePage() {
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-lg font-bold text-slate-950">{result.subject}</h3>
+                            <h3 className="text-lg font-bold text-slate-950">{displaySubject(result.age || result.grade, result.subject)}</h3>
                             <span className={`rounded-full px-3 py-1 text-xs font-semibold ${result.source === 'offline' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-700'}`}>
                               {result.source === 'offline' ? 'אופליין' : 'אונליין'}
                             </span>
                           </div>
                           <div className="mt-1 text-sm text-slate-600">
                             {gradeLabel}
-                            {result.level ? ` | ${result.level}` : ''}
+                            {displayLevel(result.age || result.grade, result.subject, result.level) ? ` | ${displayLevel(result.age || result.grade, result.subject, result.level)}` : ''}
                             {' | '}
                             {result.activityType === 'assessment' ? 'שאלון אישי' : getActivityLabel(result.activityType)}
                           </div>

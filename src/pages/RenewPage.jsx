@@ -4,14 +4,15 @@ import { LogOut, RefreshCw, UserRound } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { api } from '../utils/api'
 import { formatAgorot } from '../utils/money'
+import NedarimCheckout from '../components/shared/NedarimCheckout'
 
 // מסך חידוש מנוי (רק באתר המקוון): תלמיד שהמנוי שלו פג נשאר מחובר, בלי גישה לשאלות.
-// תשלום מקוון עדיין לא מחובר. כשיחובר, הוא יתווסף כאן
+// כשהתשלום המקוון דולק בשרת (נדרים פלוס) אפשר לשלם כאן. אחרת פונים למנהל
 export default function RenewPage() {
   const { user: currentUser, userDisplayName, logout, refreshUser } = useApp()
   // נרשם בלי ימי ניסיון שעוד לא נפתחה לו גישה: לא "המנוי הסתיים"
   const awaiting = Boolean(currentUser?.subscription?.awaitingAccess)
-  const [billing, setBilling] = useState({ plans: [], payments: [], error: null })
+  const [billing, setBilling] = useState({ plans: [], payments: [], onlineEnabled: false, error: null })
   const [checking, setChecking] = useState(false)
   const [stillExpired, setStillExpired] = useState(false)
 
@@ -19,8 +20,8 @@ export default function RenewPage() {
     let cancelled = false
     api.get('/billing').then(response => {
       if (cancelled) return
-      if (response.ok) setBilling({ plans: response.data.plans, payments: response.data.payments, error: null })
-      else setBilling({ plans: [], payments: [], error: response.error })
+      if (response.ok) setBilling({ plans: response.data.plans, payments: response.data.payments, onlineEnabled: Boolean(response.data.onlineEnabled), error: null })
+      else setBilling({ plans: [], payments: [], onlineEnabled: false, error: response.error })
     })
     return () => { cancelled = true }
   }, [])
@@ -41,7 +42,9 @@ export default function RenewPage() {
           {userDisplayName ? `${userDisplayName}, ` : ''}
           {awaiting ? 'ההרשמה נקלטה. אפשר יהיה להתחיל לתרגל אחרי שתיפתח לכם גישה.' : 'תקופת המנוי שלכם הסתיימה. ההתקדמות והתוצאות שמורות ויחכו לכם.'}
         </p>
-        <p className="mt-2 text-lg font-semibold text-slate-900">{awaiting ? 'לפתיחת הגישה' : 'לחידוש המנוי'} יש לפנות למנהל המערכת.</p>
+        <p className="mt-2 text-lg font-semibold text-slate-900">
+          {awaiting ? 'לפתיחת הגישה' : 'לחידוש המנוי'} {billing.onlineEnabled ? 'אפשר לשלם כאן בכרטיס אשראי. אם שילמתם בדרך אחרת, פנו למנהל המערכת.' : 'יש לפנות למנהל המערכת.'}
+        </p>
 
         <div className="mt-5 flex flex-wrap gap-3">
           <button type="button" onClick={handleCheckAgain} disabled={checking} className="btn-primary">
@@ -64,7 +67,9 @@ export default function RenewPage() {
 
       {billing.error && <p role="alert" className="text-base font-semibold text-red-700">{billing.error}</p>}
 
-      {billing.plans.length > 0 && (
+      {billing.onlineEnabled && <NedarimCheckout plans={billing.plans} onPaid={refreshUser} />}
+
+      {!billing.onlineEnabled && billing.plans.length > 0 && (
         <section className="edu-card">
           <h2 className="text-2xl font-bold text-slate-950">מסלולי מנוי</h2>
           <ul className="mt-4 space-y-3">

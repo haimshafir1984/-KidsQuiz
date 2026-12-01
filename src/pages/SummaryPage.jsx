@@ -3,6 +3,7 @@ import { ArrowLeft, RotateCcw } from 'lucide-react'
 import { formatCorrectAnswer, formatUserAnswer } from '../utils/questionAnswers'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
+import { displaySubject, displayTitle, primarySubject, topicTiles } from '../utils/topicDisplay'
 import { GENERAL_EXAM_SUBJECT, getActivityLabel, getGradeConfig } from '../data/learningTracks'
 
 const CONFETTI_COLORS = ['bg-blue-500', 'bg-violet-500', 'bg-amber-400', 'bg-emerald-500', 'bg-rose-400']
@@ -101,6 +102,7 @@ export default function SummaryPage() {
     mistakesPractice,
     trackCatalog,
     userResults,
+    placedQuestions,
   } = useApp()
   const navigate = useNavigate()
 
@@ -140,24 +142,23 @@ export default function SummaryPage() {
   const percentDelta = previousPercent === null ? null : percent - previousPercent
 
   // התקדמות בנושא: כמה תתי-נושאים/רמות כבר תורגלו
-  const track = (trackCatalog?.[selectedGrade] || []).find(item => item.subject === quizResults.subject)
-  const trackLevels = track?.levels || []
+  const gradeTracks = trackCatalog?.[selectedGrade] || []
+  const shownSubject = primarySubject(selectedGrade, quizResults.subject, gradeTracks)
+  const track = gradeTracks.find(item => item.subject === shownSubject)
+  const tiles = topicTiles({ grade: selectedGrade, subject: shownSubject, tracks: gradeTracks, questions: placedQuestions || [] })
   const levelUnit = track?.levelsKind === 'subtopic' ? 'תתי-נושאים' : 'רמות'
-  const doneLevels = new Set(
-    (userResults || [])
-      .filter(result => result.subject === quizResults.subject && result.level && result.activityType !== 'exam')
-      .map(result => result.level),
-  )
-  if (quizResults.level && !mistakesPractice) doneLevels.add(quizResults.level)
-  const doneCount = trackLevels.filter(level => doneLevels.has(level)).length
-  const currentLevelIndex = trackLevels.indexOf(quizResults.level)
-  const nextLevel = !isGeneralExam && currentLevelIndex >= 0 ? trackLevels[currentLevelIndex + 1] || null : null
+  const sameTile = (tile, result) => result.subject === tile.subject && (result.level || null) === tile.level
+  const currentTileIndex = tiles.findIndex(tile => sameTile(tile, quizResults))
+  const isTileDone = (tile, index) => (index === currentTileIndex && !mistakesPractice)
+    || (userResults || []).some(result => result.activityType !== 'exam' && sameTile(tile, result))
+  const doneCount = tiles.filter(isTileDone).length
+  const nextTile = !isGeneralExam && currentTileIndex >= 0 ? tiles[currentTileIndex + 1] || null : null
   const mistakeQuestions = mistakes.map(item => item.question)
 
   const subjectBreakdown = isGeneralExam
     ? Object.values(
         quizResults.items.reduce((accumulator, item) => {
-          const subject = item.question.subject || 'ללא נושא'
+          const subject = displaySubject(quizResults.grade, item.question.subject) || 'ללא נושא'
           if (!accumulator[subject]) accumulator[subject] = { subject, correct: 0, total: 0 }
           accumulator[subject].total += 1
           if (item.correct) accumulator[subject].correct += 1
@@ -176,8 +177,8 @@ export default function SummaryPage() {
   function handleNextLevel() {
     const quiz = prepareQuiz({
       grade: selectedGrade,
-      subject: selectedSubject,
-      level: nextLevel,
+      subject: nextTile.subject,
+      level: nextTile.level,
       activityType: 'practice',
     })
     navigate(quiz.length > 0 ? '/quiz' : '/track')
@@ -252,17 +253,17 @@ export default function SummaryPage() {
         )}
 
         <p className="mt-3 text-base text-slate-600">
-          {selectedSubject}{quizResults.level ? ` | ${quizResults.level}` : ''}{gradeConfig ? ` | ${gradeConfig.label}` : ''}
+          {displayTitle(selectedGrade, selectedSubject, quizResults.level)}{gradeConfig ? ` | ${gradeConfig.label}` : ''}
         </p>
 
-        {trackLevels.length > 1 && !mistakesPractice && (
+        {tiles.length > 1 && !mistakesPractice && (
           <div className="mx-auto mt-4 max-w-xl text-right">
             <div className="mb-2 text-base font-bold text-slate-700">
-              השלמתם {doneCount} מתוך {trackLevels.length} {levelUnit} ב{quizResults.subject}
+              השלמתם {doneCount} מתוך {tiles.length} {levelUnit} ב{displaySubject(selectedGrade, shownSubject)}
             </div>
-            <div className="flex flex-wrap gap-1.5" role="img" aria-label={`${doneCount} מתוך ${trackLevels.length} ${levelUnit}`}>
-              {trackLevels.map(level => (
-                <i key={level} title={level} className={`study-dot ${doneLevels.has(level) ? 'study-dot--done' : ''} ${level === quizResults.level ? 'ring-4 ring-violet-100' : ''}`} />
+            <div className="flex flex-wrap gap-1.5" role="img" aria-label={`${doneCount} מתוך ${tiles.length} ${levelUnit}`}>
+              {tiles.map((tile, index) => (
+                <i key={tile.key} title={tile.label} className={`study-dot ${isTileDone(tile, index) ? 'study-dot--done' : ''} ${index === currentTileIndex ? 'ring-4 ring-violet-100' : ''}`} />
               ))}
             </div>
           </div>
@@ -278,13 +279,13 @@ export default function SummaryPage() {
               תרגול על הטעויות ({mistakes.length})
             </button>
           )}
-          {nextLevel && (
+          {nextTile && (
             <button onClick={handleNextLevel} className={`${mistakes.length > 0 ? 'btn-secondary' : 'btn-primary'} px-6 py-3 text-lg`}>
-              {track?.levelsKind === 'subtopic' ? 'לתת-הנושא הבא' : 'לרמה הבאה'}: {nextLevel}
+              {track?.levelsKind === 'subtopic' ? 'לתת-הנושא הבא' : 'לרמה הבאה'}: {nextTile.label}
               <ArrowLeft className="h-5 w-5" aria-hidden="true" />
             </button>
           )}
-          {mistakes.length === 0 && !nextLevel && !offerAnotherExam && (
+          {mistakes.length === 0 && !nextTile && !offerAnotherExam && (
             <button onClick={() => navigate('/subject')} className="btn-primary px-6 py-3 text-lg">בחירת נושא חדש</button>
           )}
         </div>

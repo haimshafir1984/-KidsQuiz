@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { getActivityLabel } from '../data/learningTracks'
+import { displayLevel, displaySubject } from '../utils/topicDisplay'
 import { isDesktopRuntime } from '../utils/runtime'
 
 export default function AgeSelectPage() {
@@ -51,9 +52,9 @@ export default function AgeSelectPage() {
       {lastProgress && (
         <section className="rounded-card-lg border-2 border-amber-300 bg-amber-50/70 p-5 text-right shadow-card">
           <div className="text-base font-semibold text-amber-800">עצרתם באמצע - אפשר להמשיך</div>
-          <div className="mt-1 text-2xl font-bold text-slate-950">{lastProgress.subject}</div>
+          <div className="mt-1 text-2xl font-bold text-slate-950">{displaySubject(lastProgress.grade, lastProgress.subject)}</div>
           <div className="mt-1 text-base text-slate-700">
-            {[lastProgress.level, getActivityLabel(lastProgress.activityType)].filter(Boolean).join(' | ')}
+            {[displayLevel(lastProgress.grade, lastProgress.subject, lastProgress.level), getActivityLabel(lastProgress.activityType)].filter(Boolean).join(' | ')}
             {' - '}
             נענו {lastProgress.results?.length || 0} מתוך {lastProgress.questionCount} שאלות
           </div>

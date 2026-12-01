@@ -1,6 +1,7 @@
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { GENERAL_EXAM_SUBJECT, getActivityLabel, SUBJECT_TONES } from '../data/learningTracks'
+import { displaySubject, primarySubject, topicTiles } from '../utils/topicDisplay'
 
 export default function TrackSelectPage() {
   const navigate = useNavigate()
@@ -22,7 +23,10 @@ export default function TrackSelectPage() {
     return <Navigate to="/subject" replace />
   }
 
-  const track = (trackCatalog[selectedGrade] || []).find(item => item.subject === selectedSubject)
+  const gradeTracks = trackCatalog[selectedGrade] || []
+  // מנושא ישן שאוחד (למשל אחרי תרגול שלו) חוזרים למסך הנושא המאוחד
+  const shownSubject = primarySubject(selectedGrade, selectedSubject, gradeTracks)
+  const track = gradeTracks.find(item => item.subject === shownSubject)
 
   if (!track) {
     return <Navigate to="/subject" replace />
@@ -35,30 +39,28 @@ export default function TrackSelectPage() {
     hover: 'hover:border-slate-300',
     emoji: '📚',
   }
-  const hasLevels = track.levels.length > 0
+  const tiles = topicTiles({ grade: selectedGrade, subject: shownSubject, tracks: gradeTracks, questions: placedQuestions || [] })
+  const hasLevels = tiles.length > 0
   // כשיש רק תרגול (בלי מבחן), לחיצה על רמה או תת-נושא מתחילה ישר, בלי צעד נוסף
   const levelsStartDirectly = !isHolland && !isGeneralExam && hasLevels && track.activities.length === 1 && track.activities[0] === 'practice'
-  const levelOptions = hasLevels ? track.levels : ['ללא רמה']
-  const activeLevel = selectedLevel || levelOptions[0]
-  const normalizedLevel = activeLevel === 'ללא רמה' ? null : activeLevel
+  const options = hasLevels ? tiles : [{ key: 'none', label: 'ללא רמה', subject: selectedSubject, level: null }]
+  const activeTile = options.find(tile => tile.subject === selectedSubject && tile.level === selectedLevel) || options[0]
+  const normalizedLevel = activeTile.level
+  const activeSubject = activeTile.subject
 
   // נתוני המשבצות בטלפון: כמה שאלות בכל תת-נושא ומה כבר תורגל (אותו כלל כמו במסך הסיכום)
-  const levelCount = level => new Set(
+  const levelCount = tile => new Set(
     (placedQuestions || [])
-      .filter(question => question.grade === selectedGrade && question.subject === selectedSubject
-        && question.level === level && question.activityType === 'practice')
+      .filter(question => question.grade === selectedGrade && question.subject === tile.subject
+        && (question.level || null) === tile.level && question.activityType === 'practice')
       .map(question => question.id),
   ).size
-  const doneLevels = new Set(
-    (userResults || [])
-      .filter(result => {
-        const resultGrade = result.age || result.grade
-        return result.subject === selectedSubject && result.activityType !== 'exam'
-          && (!resultGrade || resultGrade === selectedGrade)
-      })
-      .map(result => result.level),
-  )
-  const doneCount = track.levels.filter(level => doneLevels.has(level)).length
+  const isTileDone = tile => (userResults || []).some(result => {
+    const resultGrade = result.age || result.grade
+    return result.subject === tile.subject && (result.level || null) === tile.level && result.activityType !== 'exam'
+      && (!resultGrade || resultGrade === selectedGrade)
+  })
+  const doneCount = tiles.filter(isTileDone).length
   const levelUnit = track.levelsKind === 'subtopic' ? 'תתי-נושאים' : 'רמות'
 
   // טקסט עזר: חישוב זול, ולכן בלי useMemo (כדי שלא ייקרא Hook אחרי return מוקדם)
@@ -89,25 +91,24 @@ export default function TrackSelectPage() {
   const currentPracticeProgress = !isHolland && !isGeneralExam
     ? getSavedQuizProgress({
         grade: selectedGrade,
-        subject: selectedSubject,
+        subject: activeSubject,
         level: normalizedLevel,
         activityType: 'practice',
       })
     : null
 
-  function handleStart(activityType, levelOverride) {
+  function handleStart(activityType, tile = activeTile) {
     if (isHolland) {
       beginHollandQuestionnaire(selectedGrade)
       navigate('/holland-questionnaire')
       return
     }
 
-    const level = levelOverride !== undefined ? levelOverride : normalizedLevel
-    setSelectedLevel(level)
+    setSelectedLevel(tile.level)
     const prepared = prepareQuiz({
       grade: selectedGrade,
-      subject: selectedSubject,
-      level,
+      subject: tile.subject,
+      level: tile.level,
       activityType,
     })
 
@@ -124,13 +125,12 @@ export default function TrackSelectPage() {
     navigate('/quiz')
   }
 
-  function handleRestart(activityType, levelOverride) {
-    const level = levelOverride !== undefined ? levelOverride : normalizedLevel
-    setSelectedLevel(level)
+  function handleRestart(activityType, tile = activeTile) {
+    setSelectedLevel(tile.level)
     const selection = {
       grade: selectedGrade,
-      subject: selectedSubject,
-      level,
+      subject: tile.subject,
+      level: tile.level,
       activityType,
     }
 
@@ -159,15 +159,15 @@ export default function TrackSelectPage() {
         <div className={`mb-4 inline-flex rounded-full bg-white/80 px-4 py-2 text-sm font-semibold text-blue-700 shadow-sm ring-1 ring-slate-100 ${levelsStartDirectly ? 'max-sm:hidden' : ''}`}>
           הגדרת מסלול פעילות
         </div>
-        <h1 className="section-title">{selectedSubject}</h1>
+        <h1 className="section-title">{displaySubject(selectedGrade, shownSubject)}</h1>
         <p className="section-subtitle mt-3">{helperText}</p>
         {levelsStartDirectly && (
           <div className="mt-3 sm:hidden">
             <div className="h-2.5 overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
-              <div className="h-full rounded-full bg-gradient-to-l from-blue-600 to-violet-600" style={{ width: `${(doneCount / track.levels.length) * 100}%` }} />
+              <div className="h-full rounded-full bg-gradient-to-l from-blue-600 to-violet-600" style={{ width: `${(doneCount / tiles.length) * 100}%` }} />
             </div>
             <p className="mt-1 text-base font-semibold text-slate-600">
-              {`השלמתם ${doneCount} מתוך ${track.levels.length} ${levelUnit}`}
+              {`השלמתם ${doneCount} מתוך ${tiles.length} ${levelUnit}`}
             </p>
           </div>
         )}
@@ -189,19 +189,19 @@ export default function TrackSelectPage() {
 
           {/* בטלפון, כשלחיצה מתחילה מיד: משבצות בשתי עמודות עם מספר, כמות שאלות ומצב */}
           <div className={`grid gap-3 sm:mt-6 sm:grid-cols-2 lg:grid-cols-3 ${levelsStartDirectly ? 'grid-cols-2 max-sm:gap-2' : 'mt-6'}`}>
-            {levelOptions.map((level, index) => {
-              const isActive = activeLevel === level
+            {options.map((tile, index) => {
+              const isActive = activeTile.key === tile.key
               const levelSaved = levelsStartDirectly
                 ? getSavedQuizProgress({
                     grade: selectedGrade,
-                    subject: selectedSubject,
-                    level,
+                    subject: tile.subject,
+                    level: tile.level,
                     activityType: 'practice',
                   })
                 : null
               // תרגול שמור קודם ל"הושלם": קודם כל מציעים להמשיך מאיפה שעצרו
-              const isDone = levelsStartDirectly && !levelSaved && doneLevels.has(level)
-              const count = levelsStartDirectly ? levelCount(level) : 0
+              const isDone = levelsStartDirectly && !levelSaved && isTileDone(tile)
+              const count = levelsStartDirectly ? levelCount(tile) : 0
 
               let toneClass = 'border-slate-200 bg-white text-slate-800 hover:border-blue-300 hover:bg-blue-50/40'
               if (isActive && !levelsStartDirectly) toneClass = 'border-blue-600 bg-blue-50 text-blue-700'
@@ -213,9 +213,9 @@ export default function TrackSelectPage() {
               else if (isDone) numberClass = 'border-emerald-600 bg-emerald-600 text-white'
 
               return (
-                <div key={level} className={levelsStartDirectly ? 'flex min-w-0 flex-col gap-1 sm:block sm:space-y-2' : 'space-y-2'}>
+                <div key={tile.key} className={levelsStartDirectly ? 'flex min-w-0 flex-col gap-1 sm:block sm:space-y-2' : 'space-y-2'}>
                   <button
-                    onClick={() => (levelsStartDirectly ? handleStart('practice', level) : setSelectedLevel(level))}
+                    onClick={() => (levelsStartDirectly ? handleStart('practice', tile) : setSelectedLevel(tile.level))}
                     className={`w-full rounded-2xl border-2 p-4 text-right transition-all duration-200 ${
                       levelsStartDirectly ? 'max-sm:flex max-sm:flex-1 max-sm:flex-col max-sm:gap-1.5 max-sm:p-2.5' : ''
                     } ${toneClass}`}
@@ -230,7 +230,7 @@ export default function TrackSelectPage() {
                       </span>
                     )}
                     <div className="flex items-center justify-between gap-2">
-                      <div className={`text-xl font-bold ${levelsStartDirectly ? 'min-w-0 break-words max-sm:text-lg max-sm:leading-snug' : ''}`}>{level}</div>
+                      <div className={`text-xl font-bold ${levelsStartDirectly ? 'min-w-0 break-words max-sm:text-lg max-sm:leading-snug' : ''}`}>{tile.label}</div>
                       {levelSaved && (
                         <span className="hidden rounded-full bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-800 sm:inline">
                           להמשיך
@@ -244,7 +244,7 @@ export default function TrackSelectPage() {
                     )}
                   </button>
                   {levelSaved && (
-                    <button onClick={() => handleRestart('practice', level)} className="btn-muted w-full justify-center py-2 text-base max-sm:px-2">
+                    <button onClick={() => handleRestart('practice', tile)} className="btn-muted w-full justify-center py-2 text-base max-sm:px-2">
                       להתחיל מחדש
                     </button>
                   )}
@@ -282,7 +282,7 @@ export default function TrackSelectPage() {
             const activitySavedProgress = !isHolland
               ? getSavedQuizProgress({
                   grade: selectedGrade,
-                  subject: selectedSubject,
+                  subject: activeSubject,
                   level: normalizedLevel,
                   activityType,
                 })
@@ -315,10 +315,10 @@ export default function TrackSelectPage() {
                     {isHolland
                       ? '24 היגדים בדירוג אישי, עם ניתוח מסכם של הטיפוס המוביל והשילוב המרכזי.'
                       : isGeneralExam
-                        ? '20 שאלות אקראיות מכלל נושאי כיתה ח׳, 5 שאלות בכל עמוד, ללא משוב מיידי ובזמן של 20 דקות.'
+                        ? '20 שאלות אקראיות מכלל נושאי כיתה ח׳, 5 שאלות בכל עמוד, ללא משוב מידי ובזמן של 20 דקות.'
                         : isExam
                           ? 'מבחן מוקצב ל-3 דקות עם שעון חי בראש המסך וסיום אוטומטי כאשר הזמן מסתיים.'
-                          : 'תרגול חופשי עם משוב מיידי, בלי מגבלת זמן ועם אפשרות ללמוד בקצב אישי.'}
+                          : 'תרגול חופשי עם משוב מידי, בלי מגבלת זמן ועם אפשרות ללמוד בקצב אישי.'}
                   </p>
                 </button>
 
