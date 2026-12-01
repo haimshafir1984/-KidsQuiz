@@ -12,8 +12,10 @@ import { config } from '../src/config.js'
 import { verifyTurnstileToken } from '../src/turnstile.js'
 import ExcelJS from 'exceljs'
 import { confirmPayment, createPendingPayment, nextSubscription } from '../src/billing.js'
+import { resetTestDatabase, resolveTestDatabase } from './testDatabase.js'
 
-const TEST_DB = process.env.TEST_DATABASE_URL || 'postgres://postgres@localhost:5432/kidsquiz_test'
+// נבדק לפני כל חיבור: רק kidsquiz_test במחשב המקומי
+const TEST_DB = resolveTestDatabase(process.env)
 const ORIGIN = { origin: 'http://localhost:5180', host: 'localhost:5180' }
 
 let pool
@@ -46,7 +48,7 @@ const student = overrides => ({
 
 before(async () => {
   pool = createPool(TEST_DB)
-  await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public')
+  await resetTestDatabase(pool)
   await migrate(pool)
   // מנהל לבדיקות (נוצר ישירות, כמו בסקריפט seed-admins)
   await pool.query(

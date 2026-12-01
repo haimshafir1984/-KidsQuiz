@@ -11,8 +11,10 @@ npm run migrate                 # יוצר/מעדכן טבלאות
 npm run import:questions        # טוען את השאלות מ-src/data (בטוח להרצה חוזרת)
 npm run seed:admins -- --email you@example.com --first שם   # יוצר מנהל (הסיסמה נשאלת בטרמינל)
 npm start                       # http://localhost:3000/api/health
-npm test                        # נדרש בסיס נתונים kidsquiz_test (TEST_DATABASE_URL לשינוי)
+npm test                        # נדרש בסיס נתונים מקומי kidsquiz_test
 ```
+
+**בדיקות השרת מוחקות את כל הנתונים בבסיס הבדיקות.** לכן הן רצות רק מול בסיס בשם `kidsquiz_test` במחשב המקומי, ומסרבות לכל בסיס אחר (`server/test/testDatabase.js`). לפורט או למשתמש אחרים: `KIDSQUIZ_TEST_DATABASE_URL`. המשתנה הכללי `TEST_DATABASE_URL` לא נקרא, כי משתמשים בו גם פרויקטים אחרים.
 
 ## משתני סביבה
 | משתנה | הערה |
