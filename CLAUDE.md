@@ -4,7 +4,15 @@
 אפליקציית חידון אינטראקטיבית ללמידה ותרגול (הכנה למבחני כניסה לסמינר, מבחני תי"ל, ואתגר מחשבתי), בנויה עם React (Vite) + Tailwind CSS, וזמינה גם כאפליקציית דסקטופ (Electron) לעבודה אופליין.
 כל ה-UI, הערות הקוד והתשובות שלך **חייבים להיות בעברית**.
 
-**שלב הפרויקט:** דמו. מסך הניהול (`/admin`) פתוח במכוון לכל משתמש מחובר, ללא הגבלת תפקיד, כדי להקל על הצגת המערכת ללקוחות. אין backend אמיתי - כל הנתונים נשמרים ב-localStorage בדפדפן/במכשיר.
+**שלב הפרויקט:** המערכת באוויר ב-https://kidsquiz.flowsbiz.com, עם משתמשים ונתונים אמיתיים. אותו קוד עובד בשני מצבים:
+
+| | **מצב שרת** (האתר החי; build עם `VITE_USE_API=true`) | **מצב מקומי** (בלי הדגל, וגם גרסת הדסקטופ) |
+|---|---|---|
+| נתונים | שרת Fastify + PostgreSQL ב-`server/` | localStorage בדפדפן/במכשיר |
+| `/admin` | רק `role === 'admin'`, והשרת בודק הרשאה בכל פעולה | פתוח לכל משתמש מחובר (שריד מכוון משלב הדמו) |
+| מנוי ותשלום | נאכף בשרת; תשלום בנדרים כבוי עד שמוגדר | בדיקה מקומית בלבד (`db.js`), בלי תשלום מקוון |
+
+**זהירות:** בפרודקשן אין לפגוע בנתונים, בשאלות או במשתמשים, ולא בגרסת ה-Offline. הפריסה ידנית. כשסעיף בקובץ הזה מדבר על localStorage, הוא מתאר את המצב המקומי.
 
 ---
 
@@ -19,7 +27,11 @@ KidsQuiz/
 ├── postcss.config.js
 ├── Dockerfile / nginx.conf / .dockerignore  # פריסה ב-Dokploy (build ב-node, הגשה ב-nginx)
 ├── CLAUDE.md / AGENTS.md         # קובץ זה (זהים)
-├── docs/                          # דוחות QA, עיצוב ותיעוד נלווה
+├── docs/                          # תיעוד נלווה: QA_TEST_PLAN.md (בדיקות ידניות), BILLING.md, פריסה ודוחות
+├── server/                       # שרת ה-API (Fastify + PostgreSQL), למצב שרת
+│   ├── migrations/               # 001-006, מוסיפות בלבד; רצות בעליית השרת
+│   ├── src/                      # app.js, auth.js, billing.js, nedarim.js, contentPatch.js, routes/
+│   └── test/api.test.js          # בדיקות מול PostgreSQL מקומי
 ├── electron/
 │   ├── main.cjs                  # תהליך ראשי + בדיקת רישיון אופליין
 │   └── preload.cjs               # גישור contextBridge ל-desktopAPI
@@ -92,7 +104,9 @@ KidsQuiz/
 | `/desktop-license`        | DesktopLicensePage     | רק בגרסת דסקטופ ללא רישיון תקין    |
 | `/mode`                    | ModePage               | מחובר                              |
 | `/profile`                 | ProfilePage            | מחובר                              |
-| `/offline-download`       | OfflineDownloadPage    | מחובר                              |
+| `/offline-download`       | OfflineDownloadPage    | מחובר + מנוי בתוקף (במצב שרת)      |
+| `/renew`                   | RenewPage              | מחובר שהמנוי שלו לא בתוקף (במצב שרת) |
+| `/terms` `/privacy` `/accessibility` | LegalPages     | ציבורי (טיוטה)                     |
 | `/age`                     | AgeSelectPage          | מחובר + פרופיל מלא + מצב עבודה נבחר |
 | `/subject`                 | SubjectSelectPage      | כנ"ל                               |
 | `/track`                   | TrackSelectPage        | כנ"ל                               |
@@ -101,12 +115,12 @@ KidsQuiz/
 | `/summary`                 | SummaryPage            | כנ"ל                               |
 | `/holland-questionnaire`   | HollandQuestionnairePage | כנ"ל                              |
 | `/holland-result`          | HollandResultPage      | כנ"ל                               |
-| `/admin`                   | AdminPage              | מחובר בלבד (ללא הגבלת תפקיד - ר' הערת שלב הדמו למעלה) |
+| `/admin`                   | AdminPage              | מצב שרת: מנהל בלבד. מצב מקומי: כל מחובר |
 
-`ModeRoute` דורש: משתמש מחובר → פרופיל מלא (שם פרטי, שם משפחה, עיר) אם לא אדמין → מצב עבודה (online/offline) נבחר.
+`ModeRoute` דורש: משתמש מחובר → מנוי בתוקף (במצב שרת, אחרת `/renew`) → פרופיל מלא (שם פרטי, שם משפחה, עיר) אם לא אדמין → מצב עבודה (online/offline) נבחר.
 **זרימת כניסה/הרשמה:** אחרי כניסה או הרשמה מוצלחת מוגדר מצב העבודה אוטומטית (`online` באתר, `offline` בדסקטופ) והמשתמש עובר ישר ל-`/age`. מסך `/mode` נשאר קיים אך לא חלק מהזרימה; קישור להורדת גרסת האופליין נמצא בתחתית `/age`. טופס ההרשמה: שם פרטי, שם משפחה, עיר, סיסמה (עם כפתור הצגה), מייל, טלפון (לא חובה); שם המשתמש נוצר אוטומטית ומוצג למשתמש. בטלפון עמודת השיווק מוסתרת והטופס מופיע ראשון.
 
-**נגישות ושימושיות (קהל חרדי עם ידע מחשב מועט):** גודל בסיס 17px, שדות 18px, ניסוחים פשוטים בלי מונחים טכניים. סרגל עליון בטלפון = שורה אחת עם כפתור "תפריט"; קישור "ניהול" מוצג רק למנהל (הנתיב `/admin` עדיין פתוח בשלב הדמו). במסך החידון אין כותרת ענקית (השאלה והתשובות נראות מיד), המשוב דביק בתחתית, ובתשובה שגויה מסומנת גם התשובה הנכונה. מסך הנושאים מקובץ לקבוצות (מבחן מסכם / יהדות / שפה / חשיבה / שאלונים). נושא עם רמות ופעילות אחת (תרגול) מתחיל בלחיצה על הרמה. בראש `/age` מוצג באנר "להמשיך מאיפה שעצרתי". במסך הניהול: סינון לפי תת-נושא/רמה, טבלת תלמידים עם פרטי קשר, חיפוש וייצוא CSV.
+**נגישות ושימושיות (קהל חרדי עם ידע מחשב מועט):** גודל בסיס 17px, שדות 18px, ניסוחים פשוטים בלי מונחים טכניים. סרגל עליון בטלפון = שורה אחת עם כפתור "תפריט"; קישור "ניהול" מוצג רק למנהל (ההגנה על הנתיב עצמו לפי המצב, ר' למעלה). במסך החידון אין כותרת ענקית (השאלה והתשובות נראות מיד), המשוב דביק בתחתית, ובתשובה שגויה מסומנת גם התשובה הנכונה. מסך הנושאים בהכנה לסמינר מקובץ למבחן מסכם / יהדות / אינטליגנציה כללית (שפה, מתמטיקה) / נושאים נוספים. נושא עם רמות ופעילות אחת (תרגול) מתחיל בלחיצה על הרמה. בראש `/age` מוצג באנר "להמשיך מאיפה שעצרתי". במסך הניהול: עץ תוכן עם חיפוש וסינון פעילות, וטבלת תלמידים עם פרטי קשר, חיפוש וייצוא CSV.
 
 `DesktopGate` מפנה לעדכון רישיון כשהאפליקציה רצה כדסקטופ ללא רישיון תקין.
 
@@ -227,11 +241,13 @@ npm run desktop
 npm run license:generate -- --customerName="שם הלקוח"
 ```
 
+ההרצה הזו היא במצב מקומי. למצב שרת: להריץ את `server/` מול PostgreSQL מקומי (ר' `server/README.md`, "הרצה מקומית"), ולהריץ את האתר עם `VITE_USE_API=true` (למשל ב-`.env.local`, שלא נכנס ל-Git). Vite מעביר את `/api` לפורט 3000.
+
 ---
 
 ## פריסה (Dokploy על Contabo)
 
-האתר סטטי בלבד. פריסה דרך `Dockerfile` (ר' `docs/DEPLOY_DOKPLOY.md`). המשתנה `VITE_OFFLINE_DOWNLOAD_URL` נאפה בזמן build ולכן חייב להיות מוגדר גם כ-Build Arg. הפריסה הישנה (Render) הוחלפה.
+שני שירותים ובסיס נתונים: `kidsquiz-web` (קבצים סטטיים ב-nginx, `Dockerfile` בשורש), `kidsquiz-api` (`server/Dockerfile`, כש-Context הוא שורש המאגר; מעתיק גם את `src/data` ו-`src/utils`) ו-`kidsquiz-db` (PostgreSQL). הנתיב `/api` מופנה לשרת. **סדר הפריסה: גיבוי, API, בדיקת `/api/health`, ואז WEB.** משתני `VITE_*` (`VITE_USE_API`, `VITE_TURNSTILE_SITE_KEY`, `VITE_OFFLINE_DOWNLOAD_URL`) נאפים בזמן build ולכן מוגדרים כ-Build Arg של האתר. פרטים: `docs/DOKPLOY_API_SETUP.md` (ו-`docs/DEPLOY_DOKPLOY.md` לאתר). הפריסה הישנה (Render) הוחלפה.
 
 ---
 
@@ -290,12 +306,12 @@ npm run license:generate -- --customerName="שם הלקוח"
 
 ## מצב שרת (VITE_USE_API) ושרת ה-API
 
-- `server/` הוא שרת Fastify + PostgreSQL (ר' `server/README.md`). האתר עובד מולו רק כשנבנה עם `VITE_USE_API=true`; בלי הדגל (או בגרסת דסקטופ) הכול נשאר localStorage כמו בדמו.
+- `server/` הוא שרת Fastify + PostgreSQL (ר' `server/README.md`). האתר עובד מולו רק כשנבנה עם `VITE_USE_API=true`; בלי הדגל (או בגרסת דסקטופ) הכול נשאר localStorage.
 - `src/utils/api.js` הוא לקוח ה-API (`API_ENABLED`, `api.get/post/put/patch/delete`, לא זורק שגיאות). `AppContext` במצב שרת: משחזר התחברות מ-`/auth/me`, טוען שאלות והתקדמות אחרי כניסה, שומר תוצאות ב-`/results`, ושינויי שאלות במסך הניהול נשלחים לשרת כהפרש בין הרשימה הקודמת לחדשה (`syncQuestionsToServer`). `login/register/updateUserProfile` אסינכרוניות.
 - `/admin` נפתח רק למשתמש עם `role === 'admin'` במצב שרת (`AdminRoute` ב-`App.jsx`); השרת בודק הרשאה בכל פעולה. מנהלים נוצרים רק בסקריפט `seed:admins`. אין עדיין שחזור סיסמה במייל: מנהל מאפס סיסמה במסך המשתמשים.
 - נושאים שנוצרו בניהול נשמרים בשרת (טבלת `tracks`, מיגרציה 004, `server/src/routes/tracks.js`; סנכרון הפרש ב-`utils/tracksSync.js`). תלמיד לא מקבל נושא ריק ולא רואה תתי-נושאים ריקים. נושאים ישנים ששמורים רק בדפדפן מוצעים למנהל להעלאה (`LocalTracksNotice.jsx`). `whenSaved()` ב-AppContext: הודעת הצלחה בניהול רק אחרי אישור השרת. שאלה חדשה בלי מיקום נוספת בסוף, וברירת המחדל היא תרגול. נושא מובנה שנמחק או ששמו שונה נשמר כ-`hidden` (נשלח גם לתלמידים).
 - נתוני משתמשים ותוצאות למסך הניהול דרך `useAdminStats` (`src/utils/adminData.js`).
-- אבטחה ופרטיות (שרת): שם משתמש נוצר בשרת בלבד; הגבלת קצב לפי `CF-Connecting-IP` + נעילה זמנית אחרי כניסות כושלות (`server/src/limiter.js`); מנוי שפג מנתק גם התחברות קיימת; Turnstile אופציונלי (`TURNSTILE_SECRET` / `VITE_TURNSTILE_SITE_KEY`); זכות עיון ומחיקה (`PrivacyControls.jsx`, `userData.js`); הסכמה לתנאים נשמרת (מיגרציה 002).
+- אבטחה ופרטיות (שרת): שם משתמש נוצר בשרת בלבד; הגבלת קצב לפי `CF-Connecting-IP` + נעילה זמנית אחרי כניסות כושלות (`server/src/limiter.js`); מנוי שפג חוסם את התוכן גם בהתחברות קיימת, בלי לנתק אותה (ר' תשלומים ומנויים); Turnstile אופציונלי (`TURNSTILE_SECRET` / `VITE_TURNSTILE_SITE_KEY`); זכות עיון ומחיקה (`PrivacyControls.jsx`, `userData.js`); הסכמה לתנאים נשמרת (מיגרציה 002).
 - ניהול במצב שרת: ניהול מנויים, חסימה, מחיקה וייצוא תלמיד ב-`AdminUsers.jsx` (הייצוא הוא קובץ Excel מהשרת: `GET /admin/users/:id/export?format=xlsx`, `server/src/exportXlsx.js`; חשבון חסום מקבל הודעה ייעודית רק אחרי סיסמה נכונה; שינוי סיסמה עצמי ב-`ChangePassword.jsx`; `useDialogA11y` שומר `onClose` ב-ref כדי שהקלדה בשדה בתוך מודאל לא תחזיר את המיקוד); שחזור שאלות ויומן ב-`AdminActivity.jsx`. דפי `/terms` `/privacy` `/accessibility` ב-`LegalPages.jsx` (טיוטה עד אישור הלקוחה, `LEGAL_DRAFT`).
 - תשלום מקוון בנדרים פלוס (`server/src/nedarim.js`, `NedarimCheckout.jsx`, מיגרציה 006): העסקה והסכום נוצרים בשרת, המנוי נפתח רק לפי ה-CallBack, ומה שלא אושר אוטומטית מוצג בניהול (`PaymentReviews.jsx`). כבוי בלי `NEDARIM_MOSAD` ו-`NEDARIM_API_VALID`.
 - תשלומים ומנויים (ר' `docs/BILLING.md`): מנוי שפג לא מנתק; `requireUser` דורש מנוי בתוקף ו-`requireAccount` מיועד לפעולות חשבון בלבד; באתר המשתמש מועבר ל-`/renew` (`RenewPage.jsx`). תשלומים מאושרים רק דרך `server/src/billing.js` (`confirmPayment`); מסלולים ורישום ידני בניהול (`PlansManager.jsx`, `PaymentsPanel.jsx`). תשלום מקוון כבוי כל עוד לא הוגדר בשרת.
@@ -316,8 +332,11 @@ npm run license:generate -- --customerName="שם הלקוח"
 
 ## תכניות לעתיד
 
-- [ ] backend אמיתי לאימות, מנויים ותוצאות (כרגע הכול מדומה ב-localStorage)
-- [ ] הגבלת גישה למסך הניהול לפי תפקיד (מתוכנן לאחר שלב הדמו)
+- [x] backend אמיתי לאימות, מנויים ותוצאות (מצב שרת)
+- [x] הגבלת מסך הניהול לפי תפקיד (במצב שרת)
+- [ ] בדיקת נדרים פלוס מול נדרים ופתיחת התשלום (ר' `docs/BILLING.md`)
+- [ ] שחזור סיסמה ואימות כתובת במייל (שירות המייל נדחה)
+- [ ] נוסח משפטי סופי לדפי התנאים, הפרטיות והנגישות (`LEGAL_DRAFT`)
 - [x] פיצול `AdminPage.jsx` (1,548 ל-504 שורות) והוצאת העזרים של `AppContext.jsx` ל-`appHelpers.js`. נשאר: פיצול גוף ה-`AppProvider` (כ-880 שורות, מצב משותף) להוקים לפי תחום (Auth / שאלות / חידון / הולנד)
 - [x] בדיקות אוטומטיות (Vitest, `npm run test:ui`), lint (`npm run lint`) ו-CI (`.github/workflows/ci.yml`: אתר ושרת, בלי פריסה)
 - [ ] מערכת ניקוד ולוח מובילים
