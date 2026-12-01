@@ -1257,6 +1257,37 @@ describe('תשלום מקוון דרך נדרים פלוס', () => {
     assert.equal((await other.call('GET', `/api/billing/orders/${created.paymentId}`)).status, 404)
   })
 
+  // כך נראה העדכון שהתקבל בפועל ממוסד הבדיקות: TransactionId זהה ל-ID, ושונה מהמזהה שהוחזר בפתיחת העסקה
+  test('עדכון שבו TransactionId הוא מזהה העסקה בהיסטוריה מאושר, ומזהה כזה לא משמש פעמיים', async () => {
+    const user = await buyer('buy8@example.com')
+    const created = await order(user)
+    const real = { Status: 'OK', ID: '83698493', TransactionId: '83698493', Amount: '120.00', Currency: '1', Confirmation: '0352031' }
+    assert.notEqual(created.transactionId, real.TransactionId)
+    assert.equal(await callback(created.path, real), 200)
+    assert.equal((await paymentRow(created.paymentId)).status, 'paid')
+    assert.equal((await subscriptionOf('buy8@example.com')).subscription_status, 'active')
+
+    // אותה עסקה לא פותחת הזמנה נוספת
+    const second = await order(user)
+    await callback(second.path, real)
+    assert.equal((await paymentRow(second.paymentId)).status, 'pending')
+    assert.deepEqual(await reasons(second.paymentId), ['transaction_used'])
+  })
+
+  test('Param2 תואם מתקבל, ושמות השדות נשמרים לאבחון בלי ערכים רגישים', async () => {
+    const user = await buyer('buy9@example.com')
+    const ok = await order(user)
+    await callback(ok.path, success(ok, { Param2: ok.paymentId }))
+    assert.equal((await paymentRow(ok.paymentId)).status, 'paid')
+
+    const held = await order(user)
+    await callback(held.path, success(held, { Amount: undefined, Param2: held.paymentId }))
+    const { data } = (await pool.query('SELECT data FROM payment_events WHERE payment_id = $1', [held.paymentId])).rows[0]
+    assert.equal(data.Param2, held.paymentId)
+    assert.ok(data.Fields.includes('Zeout') && data.Fields.includes('Confirmation'))
+    assert.ok(!JSON.stringify(data).includes('123456789'))
+  })
+
   test('עדכון שחסר בו משהו או שלא תואם לא פותח מנוי, ונשמר לבדיקה בלי ת"ז', async () => {
     const user = await buyer('buy4@example.com')
     const cases = [
@@ -1264,7 +1295,7 @@ describe('תשלום מקוון דרך נדרים פלוס', () => {
       ['missing_amount', { Amount: undefined }],
       ['amount_mismatch', { Amount: '1' }],
       ['temporary', { Confirmation: '' }],
-      ['order_mismatch', { TransactionId: '1' }],
+      ['order_mismatch', { Param2: '00000000-0000-0000-0000-000000000000' }],
       ['missing_id', { ID: undefined }],
       ['currency', { Currency: '2' }],
     ]

@@ -90,13 +90,16 @@ export async function createNedarimTransaction({ nedarim, payment, user, token, 
   }
 }
 
-const SAVED_FIELDS = ['Status', 'Message', 'ErrorCode', 'ID', 'TransactionId', 'Amount', 'Currency', 'Confirmation', 'PaymentMethod']
+const SAVED_FIELDS = ['Status', 'Message', 'ErrorCode', 'ID', 'TransactionId', 'Amount', 'Currency', 'Confirmation', 'PaymentMethod', 'Param2']
+// שמות בלבד (בלי ערכים), כדי לדעת מה נדרים שולחים בפועל
+export const callbackFieldNames = body => Object.keys(body || {}).slice(0, 60).map(name => name.slice(0, 40)).sort().join(', ')
 
 // שומרים רק את מה שנדרש לבדיקה: בלי ת"ז, CVV או פרטי כרטיס
 export function pickCallbackData(body) {
-  return Object.fromEntries(SAVED_FIELDS
+  const values = Object.fromEntries(SAVED_FIELDS
     .filter(field => body?.[field] !== undefined && body[field] !== '')
     .map(field => [field, String(body[field]).replace(/<[^>]*>/g, ' ').slice(0, 300)]))
+  return { ...values, Fields: callbackFieldNames(body) }
 }
 
 export async function saveEvent(pool, paymentId, kind, reason, data) {
@@ -124,7 +127,10 @@ export async function handleCallback({ pool, nedarim, payment, body, ip }) {
     await saveEvent(pool, payment.id, 'declined', 'declined', data)
     return { outcome: 'declined' }
   }
-  if (!payment.provider_order_id || String(body.TransactionId || '') !== payment.provider_order_id) return review('order_mismatch')
+  // העדכון שייך לתשלום לפי המפתח הסודי שבכתובת, שנשלח לנדרים בלבד. לא משווים את TransactionId למזהה
+  // שהוחזר בפתיחת העסקה: בפועל (מוסד הבדיקות, 1.12.2026) הוא זהה ל-ID, מזהה העסקה בהיסטוריה.
+  // Param2 הוא מזהה התשלום ששלחנו: אם נדרים מחזירים אותו, הוא חייב להתאים
+  if (data.Param2 && data.Param2 !== payment.id) return review('order_mismatch')
   if (!data.ID) return review('missing_id')
   // בלי מספר אישור העסקה זמנית ועדיין לא חויבה
   if (!data.Confirmation) return review('temporary')

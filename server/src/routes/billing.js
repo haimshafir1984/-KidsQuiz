@@ -3,7 +3,7 @@
 import { requireAccount, requireAdmin } from '../guards.js'
 import { clientIp } from '../limiter.js'
 import {
-  CALLBACK_PATH, MIN_INSTALLMENT_AGOROT, NEDARIM_PROVIDER, createCallbackToken, createNedarimTransaction,
+  CALLBACK_PATH, MIN_INSTALLMENT_AGOROT, NEDARIM_PROVIDER, callbackFieldNames, createCallbackToken, createNedarimTransaction,
   handleCallback, hashToken, nedarimEnabledFor, tokenMatches,
 } from '../nedarim.js'
 import {
@@ -86,7 +86,7 @@ export async function userBillingRoutes(app) {
     if (!payment || !tokenMatches(token, payment.callback_token_hash)) return reply.code(404).send({ error: 'לא נמצא' })
     const ip = clientIp(request)
     const result = await handleCallback({ pool, nedarim: app.nedarim, payment, body: request.body || {}, ip })
-    request.log.info({ paymentId, ...result }, 'עדכון מנדרים')
+    request.log.info({ paymentId, ...result, fields: callbackFieldNames(request.body) }, 'עדכון מנדרים')
     if (result.outcome === 'confirmed') {
       await pool.query(
         'INSERT INTO audit_log (actor_id, action, entity, entity_id, after) VALUES (NULL, \'online_payment\', \'user\', $1, $2)',
