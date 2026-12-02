@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { isDesktopRuntime } from '../utils/runtime'
+import { usePageMeta } from '../utils/usePageMeta'
 
 // טיוטת טקסטים משפטיים. יש להעביר לאישור גורם משפטי של הלקוחה ולהחליף את הפרטים בסוגריים.
 // כשהטקסטים מאושרים, משנים את LEGAL_DRAFT ל-false והבאנר "טיוטה" נעלם.
@@ -8,6 +9,8 @@ const CONTACT = '[כתובת מייל לפניות פרטיות]'
 const OPERATOR = '[שם הגוף המפעיל את האתר]'
 
 function Page({ title, children }) {
+  // דפי טיוטה: לא לאנדקס עד לנוסח סופי
+  usePageMeta({ title: `${title} | טוב לדעת`, index: false })
   return (
     <article className="edu-card mx-auto my-6 max-w-3xl text-right">
       {LEGAL_DRAFT && (

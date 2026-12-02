@@ -2,6 +2,8 @@ import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Dot, GraduationCap, LineChart, Rocket } from 'lucide-react'
 import DemoPresentation from '../components/shared/DemoPresentation'
 import T from '../components/shared/T'
+import { HOME_META } from '../data/seo'
+import { usePageMeta } from '../utils/usePageMeta'
 
 const FEATURE_CARDS = [
   {
@@ -20,6 +22,7 @@ const FEATURE_CARDS = [
 
 export default function WelcomePage() {
   const navigate = useNavigate()
+  usePageMeta(HOME_META)
 
   return (
     <div className="page-shell justify-center lg:min-h-[78vh]">

@@ -6,6 +6,8 @@ import { isDesktopRuntime } from '../utils/runtime'
 import { API_ENABLED } from '../utils/api'
 import Turnstile, { TURNSTILE_SITE_KEY } from '../components/shared/Turnstile'
 import T from '../components/shared/T'
+import { AUTH_META } from '../data/seo'
+import { usePageMeta } from '../utils/usePageMeta'
 import { useT } from '../context/TextsContext'
 import { TANAKH_NEW_SUBJECT } from '../data/tanakhNewQuestions'
 
@@ -53,6 +55,7 @@ function buildUsername(firstName, lastName) {
 
 export default function AuthPage() {
   const [params] = useSearchParams()
+  usePageMeta(AUTH_META)
   const t = useT()
   const desktop = isDesktopRuntime()
   const [authTab, setAuthTab] = useState(desktop ? 'login' : params.get('tab') === 'register' ? 'register' : 'login')

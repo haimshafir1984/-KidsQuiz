@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /quiz
+Disallow: /summary
+Disallow: /exam-intro
+Disallow: /profile
+Disallow: /mode
+Disallow: /renew
+Disallow: /offline-download
+Disallow: /holland-questionnaire
+Disallow: /holland-result
+Disallow: /api/
+
+Sitemap: https://kidsquiz.flowsbiz.com/sitemap.xml
