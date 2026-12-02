@@ -1,4 +1,6 @@
 import { Navigate, useNavigate } from 'react-router-dom'
+import T from '../components/shared/T'
+import { useT } from '../context/TextsContext'
 import { useApp } from '../context/AppContext'
 import { GENERAL_EXAM_QUESTION_COUNT } from '../context/appHelpers'
 import { GENERAL_EXAM_SUBJECT, getGradeConfig, SUBJECT_TONES } from '../data/learningTracks'
@@ -8,6 +10,7 @@ import { groupSubjectTracks, topicTiles } from '../utils/topicDisplay'
 export default function SubjectSelectPage() {
   const navigate = useNavigate()
   const { selectedGrade, chooseSubject, placedQuestions, trackCatalog, prepareQuiz, getSavedQuizProgress } = useApp()
+  const t = useT()
 
   if (!selectedGrade) {
     return <Navigate to="/age" replace />
@@ -28,7 +31,7 @@ export default function SubjectSelectPage() {
       })
 
       if (prepared.length === 0) {
-        window.alert('עדיין אין מספיק שאלות זמינות עבור המבחן הכללי.')
+        window.alert(t('subject.alert.noExam'))
         return
       }
 
@@ -48,7 +51,7 @@ export default function SubjectSelectPage() {
       })
 
       if (prepared.length === 0) {
-        window.alert('עדיין אין שאלות זמינות עבור הנושא הזה.')
+        window.alert(t('subject.alert.noQuestions'))
         return
       }
 
@@ -85,10 +88,10 @@ export default function SubjectSelectPage() {
     const isExam = track.subject === GENERAL_EXAM_SUBJECT
     const total = countForTrack(track.subject)
     const subtitle = isExam
-      ? `${GENERAL_EXAM_QUESTION_COUNT} שאלות מכל הנושאים, 20 דקות, בלי משוב באמצע`
+      ? <T id="subject.card.exam" values={{ count: GENERAL_EXAM_QUESTION_COUNT }} />
       : tiles.length > 0
-        ? `${tiles.length} ${track.levelsKind === 'subtopic' ? 'תתי-נושאים' : 'רמות'}`
-        : `${total} שאלות`
+        ? <T id={track.levelsKind === 'subtopic' ? 'subject.card.subtopics' : 'subject.card.levels'} values={{ count: tiles.length }} />
+        : <T id="subject.card.questions" values={{ count: total }} />
     const savedPractice = track.subject !== 'שאלון הולנד' && !isExam
       && [{ subject: track.subject, level: null }, ...tiles].some(tile => getSavedQuizProgress({
         grade: selectedGrade,
@@ -115,7 +118,7 @@ export default function SubjectSelectPage() {
           </div>
           {savedPractice && (
             <span className="flex-shrink-0 rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-800">
-              להמשיך
+              <T id="subject.continue" />
             </span>
           )}
         </div>
@@ -127,19 +130,19 @@ export default function SubjectSelectPage() {
     <div className="page-shell">
       <section className="page-hero">
         <div className="mb-4 inline-flex rounded-full bg-white/80 px-4 py-2 text-base font-semibold text-violet-700 shadow-sm ring-1 ring-slate-100">
-          {grade?.label}
+          {grade && <T id={`grade.${grade.value}.label`} />}
         </div>
-        <h1 className="section-title">איזה נושא נתרגל?</h1>
-        <p className="section-subtitle mt-3">לחצו על נושא כדי להתחיל.</p>
+        <h1 className="section-title"><T id="subject.title" /></h1>
+        <p className="section-subtitle mt-3"><T id="subject.subtitle" /></p>
       </section>
 
       {groupedTracks.map(group => (
         <section key={group.key} aria-labelledby={`group-${group.key}`}>
-          <h2 id={`group-${group.key}`} className="mb-3 text-2xl font-bold text-slate-900">{group.title}</h2>
+          <h2 id={`group-${group.key}`} className="mb-3 text-2xl font-bold text-slate-900"><T id={`subject.group.${group.key}`} /></h2>
           <div className="space-y-4">
             {group.sections.map(section => (
               <div key={section.key}>
-                {section.title && <h3 className="mb-2 text-lg font-bold text-slate-700">{section.title}</h3>}
+                {section.title && <h3 className="mb-2 text-lg font-bold text-slate-700"><T id={`subject.section.${section.key}`} /></h3>}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
                   {section.items.map(renderCard)}
                 </div>
@@ -151,7 +154,7 @@ export default function SubjectSelectPage() {
 
       <div className="flex justify-center">
         <button onClick={() => navigate('/age')} className="btn-muted">
-          חזרה לבחירת קטגוריה
+          <T id="subject.back" />
         </button>
       </div>
     </div>

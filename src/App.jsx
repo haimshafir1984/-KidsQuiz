@@ -1,6 +1,9 @@
 ﻿import { useEffect, useState } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { AppProvider, useApp } from './context/AppContext'
+import { TextsProvider, useTexts } from './context/TextsContext'
+import TextEditBar from './components/shared/TextEditBar'
+import TextEditorDialog from './components/shared/TextEditorDialog'
 import Header from './components/shared/Header'
 import ScrollToTop from './components/shared/ScrollToTop'
 import WelcomePage from './pages/WelcomePage'
@@ -87,6 +90,8 @@ function DesktopGate({ desktopState, children }) {
 
 function AppRoutes() {
   const { user, mode, profileComplete, appReady, loadError, retryLoad } = useApp()
+  // מנהל במצב עריכה רואה גם את עמוד הפתיחה ואת מסך הכניסה, כדי שיוכל לערוך אותם
+  const { editMode } = useTexts()
   const [desktopState, setDesktopState] = useState({
     loading: true,
     isDesktop: false,
@@ -117,7 +122,7 @@ function AppRoutes() {
 
   return (
     <DesktopGate desktopState={desktopState}>
-      <div className="min-h-screen">
+      <div className={editMode ? "min-h-screen pb-24" : "min-h-screen"}>
         <ScrollToTop />
         <Header />
         <main className="mx-auto w-full max-w-5xl px-4 pb-8 sm:px-6 lg:px-8">
@@ -138,8 +143,8 @@ function AppRoutes() {
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/terms" element={<TermsPage />} />
             <Route path="/accessibility" element={<AccessibilityPage />} />
-            <Route path="/welcome" element={user ? <Navigate to={user.role !== 'admin' && !profileComplete ? '/profile' : mode ? '/age' : '/mode'} replace /> : <WelcomePage />} />
-            <Route path="/auth" element={user ? <Navigate to={user.role !== 'admin' && !profileComplete ? '/profile' : mode ? '/age' : '/mode'} replace /> : <AuthPage />} />
+            <Route path="/welcome" element={user && !editMode ? <Navigate to={user.role !== 'admin' && !profileComplete ? '/profile' : mode ? '/age' : '/mode'} replace /> : <WelcomePage />} />
+            <Route path="/auth" element={user && !editMode ? <Navigate to={user.role !== 'admin' && !profileComplete ? '/profile' : mode ? '/age' : '/mode'} replace /> : <AuthPage />} />
             <Route path="/desktop-license" element={<DesktopLicensePage licenseStatus={desktopState.license} onRefresh={refreshDesktopState} />} />
             <Route path="/mode" element={<AuthRoute><ModePage /></AuthRoute>} />
             <Route path="/profile" element={<AuthRoute><ProfilePage /></AuthRoute>} />
@@ -159,15 +164,25 @@ function AppRoutes() {
           )}
         </main>
         <LegalFooter />
+        <TextEditBar />
+        <TextEditorDialog />
       </div>
     </DesktopGate>
   )
 }
 
+// הספק של הטקסטים צריך את המשתמש, ולכן הוא בתוך AppProvider
+function TextsHost({ children }) {
+  const { user } = useApp()
+  return <TextsProvider user={user}>{children}</TextsProvider>
+}
+
 export default function App() {
   return (
     <AppProvider>
-      <AppRoutes />
+      <TextsHost>
+        <AppRoutes />
+      </TextsHost>
     </AppProvider>
   )
 }

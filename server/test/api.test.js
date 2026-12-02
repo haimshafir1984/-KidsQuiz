@@ -1369,6 +1369,103 @@ describe('תשלום מקוון דרך נדרים פלוס', () => {
   })
 })
 
+describe('טקסטים באתר', () => {
+  const adminClient = async () => {
+    const admin = client()
+    await admin.call('POST', '/api/auth/login', { identifier: 'admin@example.com', password: 'admin-pass-123' })
+    return admin
+  }
+  const defaultTitle = 'מה נרצה לתרגל היום?'
+  const auditRows = id => pool.query(
+    "SELECT before, after FROM audit_log WHERE entity = 'texts' AND entity_id = $1 ORDER BY id", [id],
+  ).then(result => result.rows)
+
+  test('קריאה ציבורית ריקה, ושינוי רק על ידי מנהל', async () => {
+    const guest = client()
+    const initial = await guest.call('GET', '/api/texts')
+    assert.equal(initial.status, 200)
+    assert.deepEqual(initial.body.texts, {})
+
+    assert.equal((await guest.call('PUT', '/api/admin/texts/age.title', { text: 'חדש' })).status, 401)
+    assert.equal((await guest.call('DELETE', '/api/admin/texts/age.title')).status, 401)
+
+    const pupil = client()
+    assert.equal((await pupil.call('POST', '/api/auth/register', student({ email: 'texts-pupil@example.com' }))).status, 200)
+    assert.equal((await pupil.call('PUT', '/api/admin/texts/age.title', { text: 'חדש' })).status, 403)
+    assert.equal((await pupil.call('DELETE', '/api/admin/texts/age.title')).status, 403)
+    assert.deepEqual((await guest.call('GET', '/api/texts')).body.texts, {})
+  })
+
+  test('שמירה נראית לכולם, החזרה לנוסח המקורי מוחקת, וכל שינוי נרשם ביומן', async () => {
+    const admin = await adminClient()
+    const guest = client()
+
+    const saved = await admin.call('PUT', '/api/admin/texts/age.title', { text: '  מה נתרגל   היום?\n' })
+    assert.equal(saved.status, 200)
+    assert.deepEqual(saved.body, { success: true, text: 'מה נתרגל היום?', changed: true })
+    assert.deepEqual((await guest.call('GET', '/api/texts')).body.texts, { 'age.title': 'מה נתרגל היום?' })
+
+    // טקסט זהה לנוסח המקורי הוא החזרה למקור, לא שינוי
+    const same = await admin.call('PUT', '/api/admin/texts/age.title', { text: defaultTitle })
+    assert.deepEqual(same.body, { success: true, text: defaultTitle, changed: false })
+    assert.deepEqual((await guest.call('GET', '/api/texts')).body.texts, {})
+
+    await admin.call('PUT', '/api/admin/texts/age.title', { text: 'נוסח אחר' })
+    const reset = await admin.call('DELETE', '/api/admin/texts/age.title')
+    assert.equal(reset.status, 200)
+    assert.deepEqual((await guest.call('GET', '/api/texts')).body.texts, {})
+    // מחיקה חוזרת של טקסט שלא שונה אינה שגיאה ואינה נרשמת
+    assert.equal((await admin.call('DELETE', '/api/admin/texts/age.title')).status, 200)
+
+    const log = await auditRows('age.title')
+    assert.deepEqual(log.map(row => [row.before?.text ?? null, row.after?.text ?? null]), [
+      [null, 'מה נתרגל היום?'],
+      ['מה נתרגל היום?', null],
+      [null, 'נוסח אחר'],
+      ['נוסח אחר', null],
+    ])
+  })
+
+  test('קלט לא תקין נדחה, והשמטת משתנה מותרת', async () => {
+    const admin = await adminClient()
+    const put = (id, body) => admin.call('PUT', `/api/admin/texts/${id}`, body)
+    assert.equal((await put('לא.קיים', { text: 'x' })).status, 400)
+    assert.equal((await put('age.title', {})).status, 400)
+    assert.equal((await put('age.title', { text: '' })).status, 400)
+    assert.equal((await put('age.title', { text: '   ' })).status, 400)
+    assert.equal((await put('age.title', { text: 5 })).status, 400)
+    assert.equal((await put('age.title', { text: 'א'.repeat(301) })).status, 400)
+    assert.equal((await put('age.resume.progress', { text: 'נענו {done} מתוך {other}' })).status, 400)
+    assert.equal((await admin.call('DELETE', '/api/admin/texts/לא.קיים')).status, 400)
+
+    assert.equal((await put('age.resume.progress', { text: 'נענו {done} שאלות' })).status, 200)
+    await admin.call('DELETE', '/api/admin/texts/age.resume.progress')
+  })
+
+  test('שני שינויים באותו רגע נשמרים שניהם', async () => {
+    const admin = await adminClient()
+    const results = await Promise.all([
+      admin.call('PUT', '/api/admin/texts/welcome.badge', { text: 'ראשון' }),
+      admin.call('PUT', '/api/admin/texts/auth.badge', { text: 'שני' }),
+      admin.call('PUT', '/api/admin/texts/header.menu', { text: 'שלישי' }),
+    ])
+    assert.deepEqual(results.map(result => result.status), [200, 200, 200])
+    assert.deepEqual((await client().call('GET', '/api/texts')).body.texts, {
+      'welcome.badge': 'ראשון', 'auth.badge': 'שני', 'header.menu': 'שלישי',
+    })
+    for (const id of ['welcome.badge', 'auth.badge', 'header.menu']) await admin.call('DELETE', `/api/admin/texts/${id}`)
+  })
+
+  test('מזהה שנשמר ואינו קיים עוד במאגר לא נשלח ללקוח', async () => {
+    const admin = await adminClient()
+    await admin.call('PUT', '/api/admin/texts/age.badge', { text: 'חדש' })
+    await pool.query("UPDATE site_settings SET data = data || '{\"zzz.removed\":\"ישן\"}'::jsonb WHERE key = 'texts'")
+    assert.deepEqual((await client().call('GET', '/api/texts')).body.texts, { 'age.badge': 'חדש' })
+    await admin.call('DELETE', '/api/admin/texts/age.badge')
+    await pool.query("DELETE FROM site_settings WHERE key = 'texts'")
+  })
+})
+
 describe('הגבלת ניסיונות', () => {
   test('אחרי כמה ניסיונות כניסה שגויים מתקבלת חסימה זמנית', async () => {
     const limited = await buildApp({ pool, authRateLimitMax: 3 })

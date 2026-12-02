@@ -535,3 +535,18 @@
     }
   }
 }
+
+/* מצב עריכת טקסטים (מנהל): הטקסט עטוף ב-span שאפשר ללחוץ עליו */
+.editable-text {
+  cursor: text;
+  border-radius: 4px;
+  outline: 1px dashed rgb(245 158 11 / 0.7);
+  outline-offset: 2px;
+}
+.editable-text:hover {
+  background-color: rgb(253 230 138 / 0.55);
+}
+.editable-text.is-changed {
+  outline-style: solid;
+  background-color: rgb(253 230 138 / 0.35);
+}

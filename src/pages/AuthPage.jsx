@@ -5,28 +5,19 @@ import { useApp } from '../context/AppContext'
 import { isDesktopRuntime } from '../utils/runtime'
 import { API_ENABLED } from '../utils/api'
 import Turnstile, { TURNSTILE_SITE_KEY } from '../components/shared/Turnstile'
+import T from '../components/shared/T'
+import { useT } from '../context/TextsContext'
 import { TANAKH_NEW_SUBJECT } from '../data/tanakhNewQuestions'
 
 const FEATURE_CARDS = [
-  {
-    icon: UserPlus2,
-    title: 'פתיחה מהירה',
-    description: 'כניסה או הרשמה במסך אחד, בצורה ברורה, מסודרת ונעימה.',
-  },
-  {
-    icon: LineChart,
-    title: 'ההתקדמות נשמרת',
-    description: 'ציונים, שמירות ותוצאות מחכים לכם גם בהמשך הדרך.',
-  },
-  {
-    icon: Lock,
-    title: 'גישה בטוחה',
-    description: 'פרטי החשבון נשמרים בצורה ברורה ונוחה לשימוש.',
-  },
+  { icon: UserPlus2, id: 'auth.feature.1' },
+  { icon: LineChart, id: 'auth.feature.2' },
+  { icon: Lock, id: 'auth.feature.3' },
 ]
 
 function PasswordInput({ value, onChange, placeholder, autoComplete }) {
   const [visible, setVisible] = useState(false)
+  const t = useT()
 
   return (
     <div className="relative">
@@ -42,8 +33,8 @@ function PasswordInput({ value, onChange, placeholder, autoComplete }) {
         type="button"
         onClick={() => setVisible(current => !current)}
         className="absolute left-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-        aria-label={visible ? 'הסתרת הסיסמה' : 'הצגת הסיסמה'}
-        title={visible ? 'הסתרת הסיסמה' : 'הצגת הסיסמה'}
+        aria-label={visible ? t('auth.password.hide') : t('auth.password.show')}
+        title={visible ? t('auth.password.hide') : t('auth.password.show')}
       >
         {visible ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
       </button>
@@ -62,6 +53,7 @@ function buildUsername(firstName, lastName) {
 
 export default function AuthPage() {
   const [params] = useSearchParams()
+  const t = useT()
   const desktop = isDesktopRuntime()
   const [authTab, setAuthTab] = useState(desktop ? 'login' : params.get('tab') === 'register' ? 'register' : 'login')
   const [loginIdentifier, setLoginIdentifier] = useState('')
@@ -148,7 +140,7 @@ export default function AuthPage() {
 
     if (authTab === 'login') {
       if (!loginIdentifier.trim() || !password.trim()) {
-        setError('יש למלא שם משתמש או מייל וסיסמה')
+        setError(t('auth.error.loginMissing'))
         return
       }
 
@@ -173,7 +165,7 @@ export default function AuthPage() {
     }
 
     if (desktop) {
-      setError('בגרסת האופליין לא ניתן לפתוח משתמש חדש. יש ליצור משתמש במערכת האונליין בלבד.')
+      setError(t('auth.error.desktopRegister'))
       return
     }
 
@@ -186,27 +178,27 @@ export default function AuthPage() {
     ]
 
     if (requiredFields.some((value) => !value.trim())) {
-      setError('יש למלא את כל שדות החובה בטופס ההרשמה')
+      setError(t('auth.error.requiredMissing'))
       return
     }
 
     if (!registerForm.username.trim()) {
-      setError('שם המשתמש נוצר אוטומטית לפי שם פרטי ושם משפחה')
+      setError(t('auth.error.usernameAuto'))
       return
     }
 
     if (API_ENABLED && !termsAccepted) {
-      setError('יש לאשר את תנאי השימוש ומדיניות הפרטיות')
+      setError(t('auth.error.terms'))
       return
     }
 
     if (API_ENABLED && TURNSTILE_SITE_KEY && !turnstileToken) {
-      setError('יש להשלים את בדיקת האבטחה לפני ההרשמה')
+      setError(t('auth.error.turnstile'))
       return
     }
 
     if (registerForm.password.trim().length < 6) {
-      setError('הסיסמה קצרה מדי. יש לבחור לפחות 6 תווים')
+      setError(t('auth.error.passwordShort'))
       return
     }
 
@@ -241,15 +233,15 @@ export default function AuthPage() {
       <div className="flex min-h-[75vh] items-center justify-center">
         <section className="edu-card w-full max-w-lg text-right">
           <div className="mb-5 inline-flex rounded-full bg-red-50 px-3 py-1 text-sm font-semibold text-red-700">
-            הגישה הסתיימה
+            <T id="auth.expired.badge" />
           </div>
-          <h1 className="text-3xl font-bold text-slate-950">פג תוקף המנוי</h1>
+          <h1 className="text-3xl font-bold text-slate-950"><T id="auth.expired.title" /></h1>
           <p className="mt-3 leading-7 text-slate-600">
-            תקופת הגישה למערכת הסתיימה. כדי להמשיך לתרגל ולשמור הישגים, יש ליצור קשר עם מנהל המערכת.
+            <T id="auth.expired.text" />
           </p>
           <div className="mt-6">
             <button onClick={() => setShowExpired(false)} className="btn-secondary">
-              חזרה למסך הכניסה
+              <T id="auth.expired.back" />
             </button>
           </div>
         </section>
@@ -264,16 +256,12 @@ export default function AuthPage() {
         <section className="hidden space-y-6 text-right lg:block">
           <div className="inline-flex items-center gap-2 rounded-full bg-gradient-to-l from-sky-50 to-violet-50 px-4 py-2 text-sm font-semibold text-blue-700 shadow-sm ring-1 ring-sky-100">
             <CheckCircle2 className="h-4 w-4" />
-            מעבר פשוט וברור ללמידה
+            <T id="auth.badge" />
           </div>
 
           <div className="space-y-4">
             <h2 className="text-3xl font-bold leading-tight text-slate-950 sm:text-4xl">
-              {desktop
-                ? 'כניסה לגרסה המקומית'
-                : authTab === 'login'
-                  ? 'חוזרים ללמוד בלי להסתבך'
-                  : 'יוצרים חשבון ומתחילים בצורה מסודרת'}
+              <T id={desktop ? 'auth.side.title.desktop' : authTab === 'login' ? 'auth.side.title.login' : 'auth.side.title.register'} />
             </h2>
           </div>
 
@@ -282,25 +270,21 @@ export default function AuthPage() {
               const Icon = card.icon
 
               return (
-                <div key={card.title} className="rounded-2xl border border-white/70 bg-white/85 p-5 shadow-sm ring-1 ring-slate-100 backdrop-blur-sm">
+                <div key={card.id} className="rounded-2xl border border-white/70 bg-white/85 p-5 shadow-sm ring-1 ring-slate-100 backdrop-blur-sm">
                   <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-sky-100 via-white to-violet-100 text-blue-700">
                     <Icon className="h-5 w-5" />
                   </div>
-                  <h3 className="mb-2 text-lg font-semibold text-slate-900">{card.title}</h3>
-                  <p className="text-base leading-6 text-slate-700">{card.description}</p>
+                  <h3 className="mb-2 text-lg font-semibold text-slate-900"><T id={`${card.id}.title`} /></h3>
+                  <p className="text-base leading-6 text-slate-700"><T id={`${card.id}.description`} /></p>
                 </div>
               )
             })}
           </div>
 
           <div className="rounded-2xl border border-sky-100 bg-gradient-to-l from-white to-sky-50/60 p-5 text-right shadow-sm">
-            <div className="mb-2 text-sm font-semibold text-slate-600">אחרי הכניסה</div>
+            <div className="mb-2 text-sm font-semibold text-slate-600"><T id="auth.side.after.label" /></div>
             <p className="text-base leading-7 text-slate-700">
-              {desktop
-                ? 'תועברו ישירות למסלולי העבודה המקומיים הקיימים במחשב.'
-                : authTab === 'login'
-                  ? 'המערכת תחזיר אתכם להמשך הלמידה, כולל ציונים ושמירות פעילות.'
-                  : 'אחרי יצירת החשבון תעברו ישר לבחירת נושא הלמידה.'}
+              <T id={desktop ? 'auth.side.after.desktop' : authTab === 'login' ? 'auth.side.after.login' : 'auth.side.after.register'} />
             </p>
           </div>
         </section>
@@ -312,24 +296,17 @@ export default function AuthPage() {
             </div>
             <div className="text-right">
               <h1 className="text-2xl font-bold text-slate-950 sm:text-3xl">
-                {desktop ? 'התחברות למערכת המקומית' : authTab === 'login' ? 'כניסה לחשבון' : 'יצירת חשבון חדש'}
+                <T id={desktop ? 'auth.title.desktop' : authTab === 'login' ? 'auth.title.login' : 'auth.title.register'} />
               </h1>
               <p className="mt-2 text-base leading-7 text-slate-700">
-                {desktop
-                  ? 'בגרסת האופליין ניתן להתחבר בלבד. פתיחת משתמש חדש מתבצעת במערכת המחוברת.'
-                  : authTab === 'login'
-                    ? 'הקלידו את שם המשתמש (או המייל) והסיסמה.'
-                    : 'ממלאים כמה פרטים קצרים, וממשיכים ישר ללמידה.'}
+                <T id={desktop ? 'auth.subtitle.desktop' : authTab === 'login' ? 'auth.subtitle.login' : 'auth.subtitle.register'} />
               </p>
             </div>
           </div>
 
           {!desktop ? (
             <div className="mb-6 flex rounded-xl border border-slate-200 bg-slate-50/80 p-1">
-              {[
-                ['login', 'כניסה'],
-                ['register', 'הרשמה'],
-              ].map(([tab, label]) => (
+              {['login', 'register'].map(tab => (
                 <button
                   key={tab}
                   type="button"
@@ -341,7 +318,7 @@ export default function AuthPage() {
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  {label}
+                  <T id={`auth.tab.${tab}`} />
                 </button>
               ))}
             </div>
@@ -349,7 +326,7 @@ export default function AuthPage() {
 
           {desktop ? (
             <div className="mb-6 rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-right text-base font-semibold text-amber-800">
-              פתיחת משתמש חדש אינה זמינה באופליין. יש ליצור משתמש דרך הגרסה המחוברת ואז להתחבר כאן.
+              <T id="auth.desktopNotice" />
             </div>
           ) : null}
 
@@ -357,23 +334,23 @@ export default function AuthPage() {
             {authTab === 'login' ? (
               <>
                 <div>
-                  <label className="mb-2 block text-base font-semibold text-slate-900">שם משתמש או מייל</label>
+                  <label className="mb-2 block text-base font-semibold text-slate-900"><T id="auth.field.identifier" /></label>
                   <input
                     type="text"
                     value={loginIdentifier}
                     onChange={(event) => setLoginIdentifier(event.target.value)}
-                    placeholder="הקלידו כאן"
+                    placeholder={t('auth.field.identifierPlaceholder')}
                     autoComplete="username"
                     className="input-field"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-base font-semibold text-slate-900">סיסמה</label>
+                  <label className="mb-2 block text-base font-semibold text-slate-900"><T id="auth.field.password" /></label>
                   <PasswordInput
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
-                    placeholder="הקלידו את הסיסמה"
+                    placeholder={t('auth.field.passwordPlaceholder')}
                     autoComplete="current-password"
                   />
                 </div>
@@ -382,7 +359,7 @@ export default function AuthPage() {
               <div className="grid gap-5 sm:grid-cols-2">
                 <div>
                   <label className="mb-2 block text-base font-semibold text-slate-900">
-                    שם פרטי <span className="text-red-500">*</span>
+                    <T id="auth.field.firstName" /> <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
@@ -395,7 +372,7 @@ export default function AuthPage() {
 
                 <div>
                   <label className="mb-2 block text-base font-semibold text-slate-900">
-                    שם משפחה <span className="text-red-500">*</span>
+                    <T id="auth.field.lastName" /> <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
@@ -408,7 +385,7 @@ export default function AuthPage() {
 
                 <div className="sm:col-span-2">
                   <label className="mb-2 block text-base font-semibold text-slate-900">
-                    עיר מגורים <span className="text-red-500">*</span>
+                    <T id="auth.field.city" /> <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
@@ -421,22 +398,22 @@ export default function AuthPage() {
 
                 <div className="sm:col-span-2">
                   <label className="mb-2 block text-base font-semibold text-slate-900">
-                    סיסמה <span className="text-red-500">*</span>
+                    <T id="auth.field.password" /> <span className="text-red-500">*</span>
                   </label>
                   <PasswordInput
                     value={registerForm.password}
                     onChange={(event) => updateRegisterField('password', event.target.value)}
-                    placeholder="לפחות 6 תווים"
+                    placeholder={t('auth.field.passwordNewPlaceholder')}
                     autoComplete="new-password"
                   />
                   <p className="mt-2 text-sm font-semibold text-slate-600">
-                    אפשר ללחוץ על העין כדי לראות מה הקלדתם.
+                    <T id="auth.field.passwordHint" />
                   </p>
                 </div>
 
                 <div className="sm:col-span-2">
                   <label className="mb-2 block text-base font-semibold text-slate-900">
-                    מייל <span className="text-red-500">*</span>
+                    <T id="auth.field.email" /> <span className="text-red-500">*</span>
                   </label>
                   <div className="relative">
                     <Mail className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
@@ -454,7 +431,7 @@ export default function AuthPage() {
 
                 <div className="sm:col-span-2">
                   <label className="mb-2 block text-base font-semibold text-slate-900">
-                    טלפון <span className="font-normal text-slate-500">(לא חובה)</span>
+                    <T id="auth.field.phone" /> <span className="font-normal text-slate-500"><T id="auth.field.phoneOptional" /></span>
                   </label>
                   <div className="relative">
                     <Phone className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
@@ -470,8 +447,8 @@ export default function AuthPage() {
 
                 {registerForm.username ? (
                   <div className="rounded-xl border border-sky-100 bg-sky-50 px-4 py-3 text-base leading-7 text-slate-800 sm:col-span-2">
-                    שם המשתמש שלכם לכניסה יהיה: <strong>{registerForm.username}</strong>
-                    <div className="text-sm text-slate-600">אפשר גם להיכנס בהמשך עם כתובת המייל.</div>
+                    <T id="auth.username.preview" values={{ username: <strong>{registerForm.username}</strong> }} />
+                    <div className="text-sm text-slate-600"><T id="auth.username.hint" /></div>
                   </div>
                 ) : null}
 
@@ -484,8 +461,13 @@ export default function AuthPage() {
                       className="mt-1.5 h-5 w-5 shrink-0"
                     />
                     <span>
-                      קראתי ואני מסכים/ה ל<Link to="/terms" target="_blank" className="font-semibold text-blue-700 underline">תנאי השימוש</Link> ול<Link to="/privacy" target="_blank" className="font-semibold text-blue-700 underline">מדיניות הפרטיות</Link>.
-                      הרשמה של קטין היא באישור ההורים.
+                      <T
+                        id="auth.terms"
+                        values={{
+                          terms: <Link to="/terms" target="_blank" className="font-semibold text-blue-700 underline"><T id="auth.terms.link" /></Link>,
+                          privacy: <Link to="/privacy" target="_blank" className="font-semibold text-blue-700 underline"><T id="auth.privacy.link" /></Link>,
+                        }}
+                      />
                     </span>
                   </label>
                 )}
@@ -502,7 +484,7 @@ export default function AuthPage() {
 
             <div className="flex flex-col gap-3 pt-2">
               <button type="submit" disabled={submitting} className="btn-primary w-full py-4 text-lg shadow-[0_16px_30px_-16px_rgba(37,99,235,0.55)] disabled:opacity-60">
-                {authTab === 'register' && !desktop ? 'יצירת חשבון והתחלה' : 'כניסה'}
+                <T id={authTab === 'register' && !desktop ? 'auth.submit.register' : 'auth.submit.login'} />
                 <ArrowLeft className="h-5 w-5" />
               </button>
               <button
@@ -510,7 +492,7 @@ export default function AuthPage() {
                 onClick={() => navigate('/welcome')}
                 className="btn-muted py-3 text-base"
               >
-                חזרה למסך הפתיחה
+                <T id="auth.back" />
               </button>
             </div>
           </form>

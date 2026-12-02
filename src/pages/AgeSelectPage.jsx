@@ -1,6 +1,7 @@
+import { Fragment } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
-import { getActivityLabel } from '../data/learningTracks'
+import T from '../components/shared/T'
 import { displayLevel, displaySubject } from '../utils/topicDisplay'
 import { isDesktopRuntime } from '../utils/runtime'
 
@@ -41,30 +42,32 @@ export default function AgeSelectPage() {
     <div className="page-shell">
       <section className="page-hero">
         <div className="mb-4 inline-flex rounded-full bg-white/80 px-4 py-2 text-sm font-semibold text-blue-700 shadow-sm ring-1 ring-slate-100">
-          שלב 1: בחירת קטגוריה
+          <T id="age.badge" />
         </div>
-        <h1 className="section-title">מה נרצה לתרגל היום?</h1>
+        <h1 className="section-title"><T id="age.title" /></h1>
         <p className="section-subtitle mt-3">
-          לחצו על אחד הכרטיסים כדי להתחיל.
+          <T id="age.subtitle" />
         </p>
       </section>
 
       {lastProgress && (
         <section className="rounded-card-lg border-2 border-amber-300 bg-amber-50/70 p-5 text-right shadow-card">
-          <div className="text-base font-semibold text-amber-800">עצרתם באמצע - אפשר להמשיך</div>
+          <div className="text-base font-semibold text-amber-800"><T id="age.resume.label" /></div>
           <div className="mt-1 text-2xl font-bold text-slate-950">{displaySubject(lastProgress.grade, lastProgress.subject)}</div>
           <div className="mt-1 text-base text-slate-700">
-            {[displayLevel(lastProgress.grade, lastProgress.subject, lastProgress.level), getActivityLabel(lastProgress.activityType)].filter(Boolean).join(' | ')}
+            {[displayLevel(lastProgress.grade, lastProgress.subject, lastProgress.level), <T id={`activity.${lastProgress.activityType}`} />].filter(Boolean).map((part, index) => (
+              <Fragment key={index}>{index > 0 && ' | '}{part}</Fragment>
+            ))}
             {' - '}
-            נענו {lastProgress.results?.length || 0} מתוך {lastProgress.questionCount} שאלות
+            <T id="age.resume.progress" values={{ done: lastProgress.results?.length || 0, total: lastProgress.questionCount }} />
           </div>
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
             <button onClick={() => handleResume(lastProgress)} className="btn-primary w-full py-3.5 text-lg sm:w-auto">
-              להמשיך מאיפה שעצרתי
+              <T id="age.resume.button" />
             </button>
             {openProgress.length > 1 && (
               <button onClick={() => navigate('/profile')} className="btn-secondary w-full py-3.5 text-lg sm:w-auto">
-                כל התרגולים הפתוחים ({openProgress.length})
+                <T id="age.resume.all" values={{ count: openProgress.length }} />
               </button>
             )}
           </div>
@@ -83,8 +86,8 @@ export default function AgeSelectPage() {
                 {grade.emoji}
               </div>
               <div className="flex-1">
-                <h2 className="mb-2 text-2xl font-bold text-slate-950">{grade.label}</h2>
-                <p className="text-lg leading-7 text-slate-700">{grade.description}</p>
+                <h2 className="mb-2 text-2xl font-bold text-slate-950"><T id={`grade.${grade.value}.label`} /></h2>
+                <p className="text-lg leading-7 text-slate-700"><T id={`grade.${grade.value}.description`} /></p>
               </div>
             </div>
           </button>
@@ -93,9 +96,9 @@ export default function AgeSelectPage() {
 
       {!desktop && (
         <div className="flex flex-col items-center gap-1 text-center">
-          <p className="text-base text-slate-700">אין אצלכם אינטרנט במחשב?</p>
+          <p className="text-base text-slate-700"><T id="age.offline.question" /></p>
           <button onClick={() => navigate('/offline-download')} className="btn-secondary">
-            הורדת התוכנה למחשב (עובדת ללא אינטרנט)
+            <T id="age.offline.button" />
           </button>
         </div>
       )}

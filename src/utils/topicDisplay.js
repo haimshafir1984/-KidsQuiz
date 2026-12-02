@@ -23,7 +23,9 @@ const PRIMARY_BY_OLD = new Map(Object.entries(TOPIC_MERGES).map(([primary, old])
 
 // החלוקה של מסך הנושאים, בסדר שהוגדר ע"י הלקוחה
 const JEWISH_ORDER = ['תנ"ך', 'דינים', 'פרקי אבות', 'מעגל השנה', 'שבת', 'תפילה וברכות', 'אינטליגנציה יהודית']
-const GENERAL_SECTIONS = [
+// כותרות הקבוצות במסך הנושאים (גם במאגר הטקסטים הניתנים לעריכה)
+export const GROUP_TITLES = { exam: 'מבחן מסכם', jewish: 'יהדות', general: 'אינטליגנציה כללית', more: 'נושאים נוספים' }
+export const GENERAL_SECTIONS = [
   { key: 'language', title: 'שפה', names: ['מילולי: אוצר מילים', 'מילולי: הבנת הנקרא', 'מילולי: השלמת משפטים', 'מילולי: הסקת מסקנות'] },
   { key: 'math', title: 'מתמטיקה', names: ['מתמטיקה: סדרות מספרים', 'השלמת סדרות'] },
   { key: 'general', title: null, names: ['אינטליגנציה כללית'] },
@@ -101,9 +103,9 @@ export function groupSubjectTracks(tracks) {
   const rest = cards.filter(card => !used.has(card))
 
   return [
-    { key: 'exam', title: 'מבחן מסכם', sections: [{ key: 'exam', title: null, items: exam }] },
-    { key: 'jewish', title: 'יהדות', sections: [{ key: 'jewish', title: null, items: jewish }] },
-    { key: 'general', title: 'אינטליגנציה כללית', sections: general },
-    { key: 'more', title: 'נושאים נוספים', sections: [{ key: 'more', title: null, items: rest }] },
+    { key: 'exam', title: GROUP_TITLES.exam, sections: [{ key: 'exam', title: null, items: exam }] },
+    { key: 'jewish', title: GROUP_TITLES.jewish, sections: [{ key: 'jewish', title: null, items: jewish }] },
+    { key: 'general', title: GROUP_TITLES.general, sections: general },
+    { key: 'more', title: GROUP_TITLES.more, sections: [{ key: 'more', title: null, items: rest }] },
   ].filter(group => group.sections.some(section => section.items.length > 0))
 }

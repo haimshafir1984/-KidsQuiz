@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ArrowRight, BookOpen, GraduationCap, Home, LogOut, Menu, UserCircle2, X } from 'lucide-react'
+import { ArrowRight, BookOpen, GraduationCap, Home, LogOut, Menu, Pencil, UserCircle2, X } from 'lucide-react'
 import { useApp } from '../../context/AppContext'
+import { useT, useTexts } from '../../context/TextsContext'
+import T from './T'
 import { getGradeConfig } from '../../data/learningTracks'
 import { displaySubject } from '../../utils/topicDisplay'
 
 export default function Header() {
   const { user, userDisplayName, mode, logout, selectedGrade, selectedSubject } = useApp()
+  const { canEdit, editMode, setEditMode } = useTexts()
+  const t = useT()
   const navigate = useNavigate()
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -36,17 +40,28 @@ export default function Header() {
 
   const links = [
     {
-      label: 'דף הבית',
+      textId: 'header.nav.home',
       path: '/age',
       icon: Home,
       activePaths: ['/age', '/subject', '/track', '/exam-intro', '/quiz', '/summary', '/holland-questionnaire', '/holland-result'],
     },
-    { label: 'האזור האישי שלי', path: '/profile', icon: GraduationCap, activePaths: ['/profile'] },
+    { textId: 'header.nav.profile', path: '/profile', icon: GraduationCap, activePaths: ['/profile'] },
     // בשלב הדמו הנתיב /admin פתוח לכל משתמש מחובר, אבל הקישור מוצג רק למנהל
-    ...(isAdmin ? [{ label: 'ניהול', path: '/admin', icon: UserCircle2, activePaths: ['/admin'] }] : []),
+    ...(isAdmin ? [{ textId: 'header.nav.admin', path: '/admin', icon: UserCircle2, activePaths: ['/admin'] }] : []),
   ]
 
   const showBackButton = !['/welcome', '/age'].includes(location.pathname)
+
+  // כפתור למנהל בלבד (ובאתר המקוון בלבד): הפעלה וכיבוי של עריכת טקסטים במסכים
+  function renderEditToggle(className) {
+    if (!canEdit) return null
+    return (
+      <button type="button" onClick={() => setEditMode(!editMode)} aria-pressed={editMode} className={`${className} ${editMode ? 'border border-amber-300 bg-amber-100 text-amber-900' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
+        <Pencil className="h-5 w-5" />
+        עריכת טקסטים
+      </button>
+    )
+  }
 
   function renderLinks(className) {
     return links.map(link => {
@@ -64,7 +79,7 @@ export default function Header() {
           }`}
         >
           <Icon className="h-5 w-5" />
-          {link.label}
+          <T id={link.textId} />
         </button>
       )
     })
@@ -78,21 +93,21 @@ export default function Header() {
             {showBackButton && (
               <button onClick={handleBack} className="btn-muted px-3 py-2 text-base sm:px-4">
                 <ArrowRight className="h-5 w-5" />
-                חזרה
+                <T id="header.back" />
               </button>
             )}
 
             <button
               onClick={handleLogoClick}
               className="flex items-center gap-3 text-right transition-colors duration-200 hover:text-blue-700"
-              aria-label="מעבר לדף הבית"
+              aria-label={t('header.logoLabel')}
             >
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white sm:h-12 sm:w-12">
                 <BookOpen className="h-5 w-5 sm:h-6 sm:w-6" />
               </div>
               {/* בטלפון, כשיש כפתור "חזרה", אין מקום לשם המערכת: בלי ההסתרה הכותרת רחבה מהמסך וכל הדף זז הצידה */}
               <div className={`text-xl font-bold text-slate-950 sm:text-2xl ${showBackButton ? 'hidden min-[480px]:block' : ''}`}>
-                מערכת<span className="text-blue-600">למידה</span>
+                <T id="header.brandFirst" /><span className="text-blue-600"><T id="header.brandSecond" /></span>
               </div>
             </button>
           </div>
@@ -101,18 +116,19 @@ export default function Header() {
           <div className="hidden items-center gap-3 lg:flex">
             <nav className="flex items-center gap-2">
               {renderLinks('inline-flex items-center gap-2 rounded-lg px-4 py-2 text-base font-semibold transition-all duration-200')}
+              {renderEditToggle('inline-flex items-center gap-2 rounded-lg px-4 py-2 text-base font-semibold transition-all duration-200')}
             </nav>
 
             <div className="text-right">
               <div className="text-base font-semibold text-slate-900">{userDisplayName}</div>
               <div className="text-sm text-slate-600">
-                {[gradeLabel, displaySubject(selectedGrade, selectedSubject)].filter(Boolean).join(' | ') || (isAdmin ? 'מנהל מערכת' : '')}
+                {[gradeLabel, displaySubject(selectedGrade, selectedSubject)].filter(Boolean).join(' | ') || (isAdmin ? <T id="header.roleAdmin" /> : '')}
               </div>
             </div>
 
             <button onClick={handleLogout} className="btn-muted px-4 py-2 text-base">
               <LogOut className="h-5 w-5" />
-              יציאה
+              <T id="header.logout" />
             </button>
           </div>
 
@@ -124,7 +140,7 @@ export default function Header() {
             aria-controls="mobile-menu"
           >
             {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            תפריט
+            <T id="header.menu" />
           </button>
         </div>
 
@@ -132,14 +148,15 @@ export default function Header() {
           <div id="mobile-menu" className="mt-3 space-y-2 border-t border-slate-100 pt-3 lg:hidden">
             <div className="px-1 text-right">
               <div className="text-lg font-bold text-slate-900">{userDisplayName}</div>
-              {isAdmin && <div className="text-sm text-slate-600">מנהל מערכת</div>}
+              {isAdmin && <div className="text-sm text-slate-600"><T id="header.roleAdmin" /></div>}
             </div>
             <nav className="flex flex-col gap-2">
               {renderLinks('flex w-full items-center gap-3 rounded-lg px-4 py-3 text-lg font-semibold transition-all duration-200')}
+              {renderEditToggle('flex w-full items-center gap-3 rounded-lg px-4 py-3 text-lg font-semibold transition-all duration-200')}
             </nav>
             <button onClick={handleLogout} className="btn-muted w-full justify-start px-4 py-3 text-lg">
               <LogOut className="h-5 w-5" />
-              יציאה מהמערכת
+              <T id="header.logoutMobile" />
             </button>
           </div>
         )}
