@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { MAX_TEXT_LENGTH } from '../../utils/siteTexts'
@@ -26,7 +27,7 @@ function Harness() {
 
 function mount(overrides = {}) {
   apiMock.get.mockResolvedValue({ ok: true, data: { texts: overrides } })
-  render(<TextsProvider user={admin}><Harness /></TextsProvider>)
+  render(<MemoryRouter><TextsProvider user={admin}><Harness /></TextsProvider></MemoryRouter>)
   fireEvent.click(screen.getByText('הפעל עריכה'))
 }
 

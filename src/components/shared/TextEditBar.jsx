@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Pencil, X } from 'lucide-react'
 import { useTexts } from '../../context/TextsContext'
 import { SCREEN_LABELS, screenOf, TEXTS } from '../../data/siteTexts'
@@ -81,6 +82,7 @@ function AllTexts({ onClose }) {
 export default function TextEditBar() {
   const { editMode, setEditMode } = useTexts()
   const [listOpen, setListOpen] = useState(false)
+  const navigate = useNavigate()
   if (!editMode) return null
 
   return (
@@ -92,6 +94,8 @@ export default function TextEditBar() {
             מצב עריכה: לחצו על טקסט כדי לשנות אותו
           </p>
           <div className="flex gap-2">
+            <button type="button" className="btn-secondary px-4 py-2 text-base" onClick={() => navigate('/welcome')}>עמוד הפתיחה</button>
+            <button type="button" className="btn-secondary px-4 py-2 text-base" onClick={() => navigate('/auth')}>כניסה והרשמה</button>
             <button type="button" className="btn-secondary px-4 py-2 text-base" onClick={() => setListOpen(true)}>כל הטקסטים</button>
             <button type="button" className="btn-primary px-4 py-2 text-base" onClick={() => setEditMode(false)}>יציאה ממצב עריכה</button>
           </div>
