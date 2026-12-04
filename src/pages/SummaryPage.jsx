@@ -1,5 +1,7 @@
 import { useMemo } from 'react'
-import { ArrowLeft, RotateCcw } from 'lucide-react'
+import { ArrowLeft, RotateCcw, Star } from 'lucide-react'
+import { summaryFeedback } from '../utils/feedback'
+import { splitPassage } from '../utils/questionText'
 import { formatCorrectAnswer, formatUserAnswer } from '../utils/questionAnswers'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
@@ -8,20 +10,41 @@ import { GENERAL_EXAM_SUBJECT, getActivityLabel, getGradeConfig } from '../data/
 
 const CONFETTI_COLORS = ['bg-blue-500', 'bg-violet-500', 'bg-amber-400', 'bg-emerald-500', 'bg-rose-400']
 
-function getGradeEmoji(percent) {
-  if (percent === 100) return '💎'
-  if (percent >= 80) return '🌟'
-  if (percent >= 60) return '👏'
-  return '💪'
+// טבעת ציון: הקשת מתמלאת לפי האחוז
+function ScoreRing({ percent, correct, total }) {
+  const radius = 70
+  const length = 2 * Math.PI * radius
+  const color = percent >= 80 ? 'stroke-emerald-500' : percent >= 60 ? 'stroke-blue-600' : 'stroke-amber-500'
+
+  return (
+    <div className="relative mx-auto mt-4 h-48 w-48" role="img" aria-label={`${correct} מתוך ${total} תשובות נכונות, ${percent} אחוז`}>
+      <svg viewBox="0 0 160 160" className="h-full w-full -rotate-90" aria-hidden="true">
+        <circle cx="80" cy="80" r={radius} fill="none" strokeWidth="12" className="stroke-slate-100" />
+        {percent > 0 && (
+          <circle cx="80" cy="80" r={radius} fill="none" strokeWidth="12" strokeLinecap="round" className={color} strokeDasharray={length} strokeDashoffset={length * (1 - percent / 100)} />
+        )}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center" aria-hidden="true">
+        <span className="font-study text-5xl font-bold text-slate-900">{percent}</span>
+        <span className="text-base font-bold text-slate-500">מתוך 100</span>
+      </div>
+    </div>
+  )
 }
 
-// משפט סיום חם לפי הציון (בלשון רבים, כמו בשאר האתר)
-function getClosingMessage(percent, isReview) {
-  if (isReview) return percent === 100 ? 'חזרתם על כל הטעויות ועכשיו הכול נכון. כל הכבוד על ההתמדה!' : 'חזרה על טעויות היא הדרך הכי טובה ללמוד. אפשר לנסות שוב.'
-  if (percent === 100) return 'מושלם! כל התשובות נכונות.'
-  if (percent >= 80) return 'כל הכבוד! שליטה מצוינת בחומר.'
-  if (percent >= 60) return 'יפה מאוד. עוד קצת תרגול ותגיעו למצוין.'
-  return 'התחלה טובה. כל תרגול מקרב להצלחה, ואפשר לחזור על הטעויות עכשיו.'
+function Stars({ count }) {
+  return (
+    <div className="mt-2 flex items-end justify-center gap-2" role="img" aria-label={`${count} מתוך 3 כוכבים`}>
+      {[0, 1, 2].map(index => (
+        <Star
+          key={index}
+          aria-hidden="true"
+          style={{ animationDelay: `${index * 150}ms` }}
+          className={`${index === 1 ? 'h-12 w-12' : 'h-9 w-9'} ${index < count ? 'animate-pop fill-amber-400 text-amber-500 motion-reduce:animate-none' : 'fill-slate-100 text-slate-300'}`}
+        />
+      ))}
+    </div>
+  )
 }
 
 function Confetti() {
@@ -64,7 +87,13 @@ function AnswerSection({ title, tone, items }) {
               {result.question.groupTitle && (
                 <div className="mb-2 text-xs font-bold text-slate-500">{result.question.groupTitle}</div>
               )}
-              <h3 className="font-bold text-slate-900">{result.question.text}</h3>
+              <h3 className="whitespace-pre-line font-bold text-slate-900">{splitPassage(result.question.text).question}</h3>
+              {splitPassage(result.question.text).passage && (
+                <details className="mt-2 text-sm text-slate-700">
+                  <summary className="cursor-pointer font-semibold">הצגת קטע הקריאה</summary>
+                  <p className="mt-2 whitespace-pre-line leading-7">{splitPassage(result.question.text).passage}</p>
+                </details>
+              )}
               {result.question.image && (
                 <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-3">
                   <img
@@ -120,7 +149,8 @@ export default function SummaryPage() {
   const isGeneralExam = quizResults.subject === GENERAL_EXAM_SUBJECT
   const isExam = quizResults.activityType === 'exam'
   const offerAnotherExam = isGeneralExam && !mistakesPractice
-  const gradeEmoji = getGradeEmoji(percent)
+  // המשפט נקבע לפי זמן הסיום: מתחלף בין תרגולים ולא משתנה ברענון המסך
+  const feedback = summaryFeedback(percent, { isReview: mistakesPractice, index: Math.floor(new Date(quizResults.completedAt).getTime() / 1000) || 0 })
   const gradeConfig = getGradeConfig(selectedGrade)
 
   // השוואה לפעם הקודמת בנושא/רמה/סוג פעילות זהים
@@ -220,27 +250,32 @@ export default function SummaryPage() {
   }
 
   const statCards = [
-    { label: 'סך הכול שאלות', value: total, tone: 'bg-slate-50 text-slate-700', emoji: '📚' },
-    { label: 'שאלות שנענו', value: answered, tone: 'bg-blue-50 text-blue-700', emoji: '🧾' },
-    { label: 'תשובות נכונות', value: correct, tone: 'bg-emerald-50 text-emerald-700', emoji: '🎉' },
-    { label: 'תשובות שגויות', value: incorrect, tone: 'bg-red-50 text-red-700', emoji: '📝' },
-  ]
+    { label: 'תשובות נכונות', value: correct, tone: 'bg-emerald-50 text-emerald-800' },
+    { label: 'לחיזוק', value: incorrect, tone: 'bg-amber-50 text-amber-900' },
+    { label: 'ללא מענה', value: total - answered, tone: 'bg-slate-100 text-slate-700' },
+  ].filter(card => card.label !== 'ללא מענה' || card.value > 0)
 
   return (
     <div className="page-shell">
       <section className="study-page text-center">
-        {percent === 100 && <Confetti />}
+        {percent >= 80 && <Confetti />}
         <div className="study-qnum">
-          סיכום {mistakesPractice ? 'תרגול הטעויות' : getActivityLabel(quizResults.activityType)} {gradeEmoji}
+          סיכום {mistakesPractice ? 'תרגול הטעויות' : getActivityLabel(quizResults.activityType)}
+          {quizResults.timedOut ? ' · הזמן הסתיים' : ''}
         </div>
-        <h1 className="mt-1 text-xl font-bold text-slate-700">
-          {quizResults.timedOut ? 'הזמן הסתיים והפעילות הושלמה' : 'סיימתם!'}
-        </h1>
-        <div className="mt-2 font-study text-7xl font-bold leading-none text-blue-700 sm:text-8xl" aria-label={`${correct} מתוך ${total}`}>
-          {correct}<small className="mr-2 text-3xl text-slate-500 sm:text-4xl"> / {total}</small>
+        {/* בציון נמוך לא מציגים כוכבים ריקים, כדי לא לרפות ידיים */}
+        {feedback.stars > 0 && <Stars count={feedback.stars} />}
+        <h1 className="mt-2 font-study text-4xl font-bold text-slate-900">{feedback.title}</h1>
+        <ScoreRing percent={percent} correct={correct} total={total} />
+        <p className="mx-auto mt-4 max-w-xl text-lg leading-8 text-slate-700">{feedback.message}</p>
+        <div className="mt-4 flex flex-wrap justify-center gap-3">
+          {statCards.map(card => (
+            <div key={card.label} className={`min-w-[7.5rem] rounded-2xl px-4 py-3 ${card.tone}`}>
+              <div className="text-3xl font-bold">{card.value}</div>
+              <div className="text-sm font-semibold">{card.label}</div>
+            </div>
+          ))}
         </div>
-        <div className="mt-2 text-xl font-bold text-violet-700">{isGeneralExam ? `ציון: ${percent} מתוך 100` : `${percent}% נכון`}</div>
-        <p className="mx-auto mt-3 max-w-xl text-lg leading-7 text-slate-700">{getClosingMessage(percent, mistakesPractice)}</p>
 
         {percentDelta !== null && (
           <p className={`mt-3 inline-flex rounded-full px-4 py-1.5 text-base font-bold ${
@@ -289,20 +324,6 @@ export default function SummaryPage() {
             <button onClick={() => navigate('/subject')} className="btn-primary px-6 py-3 text-lg">בחירת נושא חדש</button>
           )}
         </div>
-      </section>
-
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {statCards.map(card => (
-          <div key={card.label} className="edu-card p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
-            <div className="mb-3 flex items-center justify-between">
-              <div className={`flex h-12 w-12 items-center justify-center rounded-2xl text-2xl ${card.tone}`}>
-                {card.emoji}
-              </div>
-              <div className="text-3xl font-bold text-slate-950">{card.value}</div>
-            </div>
-            <div className="text-sm font-semibold text-slate-600">{card.label}</div>
-          </div>
-        ))}
       </section>
 
       {isGeneralExam && subjectBreakdown.length > 0 && (

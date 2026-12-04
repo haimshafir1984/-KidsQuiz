@@ -102,6 +102,15 @@
     @apply font-study text-[1.65rem] font-bold leading-snug text-slate-950 sm:text-4xl;
   }
 
+  .study-question--compact {
+    @apply font-sans text-xl font-bold leading-8 text-slate-900 sm:text-2xl;
+  }
+
+  /* קטע קריאה: גופן רגיל ועדין, בלי הדגשה, עם ריווח נוח */
+  .study-passage {
+    @apply mt-3 rounded-2xl bg-slate-50 px-4 py-4 text-right font-sans text-[1.1rem] font-normal leading-8 text-slate-700 ring-1 ring-slate-100 sm:px-6;
+  }
+
   .study-opt {
     @apply flex w-full cursor-pointer items-center gap-4 border-t border-slate-200 px-2 py-4 text-right font-study text-[1.3rem] font-medium text-slate-900 transition-colors duration-150 hover:bg-blue-50 disabled:cursor-default sm:text-2xl;
   }

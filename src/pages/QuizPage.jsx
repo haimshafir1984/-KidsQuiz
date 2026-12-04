@@ -12,6 +12,8 @@ import {
   SELF_CHECK_UNKNOWN,
 } from '../utils/questionAnswers'
 import ConfirmDialog from '../components/shared/ConfirmDialog'
+import QuestionText from '../components/shared/QuestionText'
+import { feedbackPhrase } from '../utils/feedback'
 import { isSoundEnabled, playFeedbackSound, setSoundEnabled } from '../utils/sounds'
 
 const GENERAL_EXAM_PERSIST_DEBOUNCE_MS = 800
@@ -74,7 +76,7 @@ function MultipleChoice({
         let state = ''
         let tag = null
 
-        if (reviewMode) {
+        if (reviewMode || !answered) {
           state = isSelected ? 'sel' : ''
         } else if (answered && isSelected && isCorrect) {
           state = 'ok'
@@ -112,6 +114,7 @@ function MultipleChoice({
                 if (!answered || reviewMode) onAnswer(option)
               }}
               disabled={!reviewMode && answered}
+              aria-pressed={!answered || reviewMode ? isSelected : undefined}
               className={`flex flex-col items-stretch rounded-2xl border-2 p-3 text-right font-study text-lg font-medium transition-colors ${cardState}`}
             >
               <div className="flex w-full items-center justify-between gap-3">
@@ -135,6 +138,7 @@ function MultipleChoice({
               if (!answered || reviewMode) onAnswer(option)
             }}
             disabled={!reviewMode && answered}
+            aria-pressed={!answered || reviewMode ? isSelected : undefined}
             className={`study-opt ${OPT_STATE_CLASS[state] || ''}`}
           >
             {letter}
@@ -271,13 +275,25 @@ function SelfCheck({ question, onAnswer, answered }) {
   )
 }
 
+// בחירה בשאלה אמריקאית לא נבדקת מיד: קודם אפשר לשנות אותה, ואז לאשר
+function ConfirmAnswerBar({ hasChoice, onConfirm, progressText }) {
+  return (
+    <div className="study-actions">
+      <span className="text-base font-bold text-slate-600">
+        {hasChoice ? 'אפשר עוד לשנות' : progressText}
+      </span>
+      <button type="button" onClick={onConfirm} disabled={!hasChoice} className="btn-primary px-8 py-3.5 text-lg disabled:cursor-not-allowed disabled:opacity-40">
+        בדיקת התשובה
+      </button>
+    </div>
+  )
+}
+
 // משוב אחרי תשובה: הערה בתוך הדף, ופס פעולה דביק בתחתית עם כפתור "לשאלה הבאה"
-function FeedbackMessage({ isCorrect, correctAnswer, explanation, isLastQuestion, onNext, questionType, progressText }) {
+function FeedbackMessage({ isCorrect, correctAnswer, explanation, isLastQuestion, onNext, questionType, progressText, phraseIndex }) {
   const isSelfCheck = questionType === 'self_check'
   const motionClass = isCorrect ? 'animate-pop' : 'animate-shake'
-  const headline = isCorrect
-    ? (isSelfCheck ? 'יופי, ממשיכים' : 'נכון! כל הכבוד')
-    : (isSelfCheck ? 'לא נורא, זה עוד יגיע' : 'לא בדיוק')
+  const headline = feedbackPhrase({ isCorrect, isSelfCheck, index: phraseIndex })
 
   return (
     <>
@@ -332,6 +348,9 @@ export default function QuizPage() {
   const [answered, setAnswered] = useState(false)
   const [isCorrect, setIsCorrect] = useState(null)
   const [selectedAnswer, setSelectedAnswer] = useState(null)
+  const [pendingChoice, setPendingChoice] = useState(null)
+  // נקודת פתיחה אקראית, כדי שכל תרגול יתחיל במשפט משוב אחר
+  const [phraseOffset] = useState(() => Math.floor(Math.random() * 100))
   const [results, setResults] = useState([])
   const [secondsLeft, setSecondsLeft] = useState(() => {
     if (selectedActivity !== 'exam' || !quizSession.deadlineAt) return null
@@ -403,6 +422,7 @@ export default function QuizPage() {
   // כל שאלה (או עמוד מבחן) חדשה מתחילה מלמעלה: אחרת בטלפון ראש השאלה נשאר מוסתר מתחת לפס העליון
   useEffect(() => {
     window.scrollTo(0, 0)
+    setPendingChoice(null)
   }, [currentIdx])
 
   useEffect(() => {
@@ -490,6 +510,7 @@ export default function QuizPage() {
   }
 
   function handleAnswer(userAnswer) {
+    setPendingChoice(null)
     const correct = evaluateQuestionAnswer(question, userAnswer)
     playFeedbackSound(correct)
 
@@ -665,7 +686,9 @@ export default function QuizPage() {
           <div className="mt-2 text-sm font-bold tracking-wide text-slate-500">{question.groupTitle}</div>
         )}
         {!isGeneralExam && (
-          <h1 className="study-question mb-5 mt-2 text-right">{question.text}</h1>
+          <div className="mb-5 mt-2">
+            <QuestionText text={question.text} />
+          </div>
         )}
 
         {isGeneralExam ? (
@@ -691,9 +714,9 @@ export default function QuizPage() {
                       {pageQuestion.groupTitle}
                     </div>
                   )}
-                  <p className="mb-4 text-right font-study text-2xl font-bold leading-snug text-slate-950">
-                    {pageQuestion.text}
-                  </p>
+                  <div className="mb-4">
+                    <QuestionText text={pageQuestion.text} as="p" className="sm:!text-2xl" />
+                  </div>
 
                   {pageQuestion.image && (
                     <div className="mb-6 rounded-[28px] border border-slate-200 bg-white p-3 sm:p-5">
@@ -754,9 +777,9 @@ export default function QuizPage() {
                 key={question.id}
                 options={question.options}
                 optionImages={question.optionImages}
-                onAnswer={handleAnswer}
+                onAnswer={setPendingChoice}
                 answered={answered}
-                selectedAnswer={selectedAnswer}
+                selectedAnswer={answered ? selectedAnswer : pendingChoice}
                 isCorrect={isCorrect}
                 correctAnswer={correctAnswer}
               />
@@ -768,8 +791,17 @@ export default function QuizPage() {
               <OpenText key={question.id} onAnswer={handleAnswer} answered={answered} />
             )}
 
+            {!answered && (question.type === 'multiple' || question.type === 'sentence_completion') && (
+              <ConfirmAnswerBar
+                hasChoice={pendingChoice !== null}
+                onConfirm={() => handleAnswer(pendingChoice)}
+                progressText={`${currentIdx + 1} מתוך ${quizQuestions.length}`}
+              />
+            )}
+
             {answered && (
               <FeedbackMessage
+                phraseIndex={phraseOffset + currentIdx}
                 isCorrect={isCorrect}
                 correctAnswer={correctAnswer}
                 explanation={question.explanation}
