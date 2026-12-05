@@ -30,8 +30,8 @@ const sectionTexts = Object.fromEntries(
 
 export const TEXTS = {
   // עמוד פתיחה
-  'welcome.badge': 'פלטפורמת למידה ותרגול',
-  'welcome.title': 'טוב לדעת - מערכת למידה אינטראקטיבית לחוויית למידה מושלמת',
+  'welcome.badge': 'נעמי פרבשטיין | הכנה למבחני כניסה לסמינרים',
+  'welcome.title': 'טוב לדעת - הכנה למבחני כניסה לסמינרים',
   'welcome.subtitle': 'סביבת תרגול מקצועית ונעימה, עם משוב מידי שמאפשר לתלמידות להישאר מרוכזות, להבין מהר יותר ולחוות הצלחה לאורך הדרך.',
   'welcome.cta.register': 'יצירת חשבון חדש',
   'welcome.cta.login': 'יש לי כבר חשבון - כניסה',
@@ -43,6 +43,12 @@ export const TEXTS = {
   'welcome.feature.2.description': 'משימות ממוקדות ומשוב מידי ששומרים על קצב ומוטיבציה.',
   'welcome.feature.3.title': 'תמונה ברורה למתרגלים',
   'welcome.feature.3.description': 'אזור אישי שמרכז תוצאות, שמירות והתקדמות לאורך זמן.',
+
+  'welcome.about.title': 'נעמי פרבשטיין, הכנה למבחני כניסה לסמינרים',
+  'welcome.about.text': '״טוב לדעת״ של נעמי פרבשטיין היא הכנה לסמינר בתרגול אונליין: הכנה למבחן הכניסה לסמינר, תרגול שאלות ומבחנים לדוגמה, עם משוב מידי.',
+  'welcome.about.link.seminar': 'הכנה למבחני כניסה לסמינרים',
+  'welcome.about.link.dinim': 'שאלות בדינים למבחן לסמינר',
+  'welcome.about.link.tanach': 'שאלות בתנ״ך למבחן לסמינר',
 
   // כניסה והרשמה
   'auth.feature.1.title': 'פתיחה מהירה',

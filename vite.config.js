@@ -1,9 +1,10 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import landingPages from './scripts/vite-landing-pages.js'
 
 export default defineConfig({
   base: './',
-  plugins: [react()],
+  plugins: [react(), landingPages()],
   // בפיתוח: בקשות /api מועברות לשרת המקומי (npm start בתיקיית server), כך שהכול על אותו מקור
   server: {
     proxy: { '/api': 'http://localhost:3000' },

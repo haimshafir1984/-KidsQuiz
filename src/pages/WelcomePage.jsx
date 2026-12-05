@@ -4,6 +4,7 @@ import DemoPresentation from '../components/shared/DemoPresentation'
 import T from '../components/shared/T'
 import { HOME_META } from '../data/seo'
 import { usePageMeta } from '../utils/usePageMeta'
+import { isDesktopRuntime } from '../utils/runtime'
 
 const FEATURE_CARDS = [
   {
@@ -18,6 +19,13 @@ const FEATURE_CARDS = [
     icon: LineChart,
     id: 'welcome.feature.3',
   },
+]
+
+// עמודי הנחיתה הם קבצים סטטיים (ר' data/landingPages.js), ולכן קישור רגיל ולא ניווט של React
+const LANDING_LINKS = [
+  { href: '/hachana-leseminar', id: 'welcome.about.link.seminar' },
+  { href: '/dinim-leseminar', id: 'welcome.about.link.dinim' },
+  { href: '/tanach-leseminar', id: 'welcome.about.link.tanach' },
 ]
 
 export default function WelcomePage() {
@@ -78,6 +86,20 @@ export default function WelcomePage() {
         </div>
 
         <DemoPresentation />
+      </section>
+
+      <section className="edu-card mt-8 text-right">
+        <h2 className="text-2xl font-bold text-slate-950"><T id="welcome.about.title" /></h2>
+        <p className="mt-2 text-lg leading-8 text-slate-700"><T id="welcome.about.text" /></p>
+        {!isDesktopRuntime() && (
+          <ul className="mt-3 space-y-2">
+            {LANDING_LINKS.map(link => (
+              <li key={link.href}>
+                <a href={link.href} className="font-semibold text-blue-700 underline"><T id={link.id} /></a>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   )
