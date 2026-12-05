@@ -349,6 +349,7 @@ npm run license:generate -- --customerName="שם הלקוח"
 - `public/robots.txt` חוסם ניהול, חידון, סיכום, אזור אישי, חידוש ו-`/api/`. `public/sitemap.xml` כולל את `/` ו-`/auth`. מילות החיפוש שניתנו: "טוב לדעת", "מבחני כניסה לסמינר", "נעמי פרבשטיין" (הלקוחה מוסיפה עוד).
 - **Search Console:** הנכס `https://kidsquiz.flowsbiz.com/` נוסף (נכס דומיין `flowsbiz.com` כבר היה מאומת). להגיש `sitemap.xml` ולבקש אינדוקס לעמוד הפתיחה (בעלים/הלקוחה, בחשבון Google).
 - **שלב 2 (חלקי, 5.12.2026):** שלושה עמודי נחיתה סטטיים בלי JavaScript: `/hachana-leseminar`, `/dinim-leseminar`, `/tanach-leseminar`. הנוסחים ושאלות הדוגמה ב-`src/data/landingPages.js` (טיוטה עד אישור הלקוחה, לא נערכים דרך "עריכת טקסטים"), ה-HTML ב-`src/utils/landingHtml.js`, ונוצרים בבנייה על ידי `scripts/vite-landing-pages.js`. nginx מגיש אותם עם `try_files $uri $uri.html`. שאלות הדוגמה נלקחות מהמאגר שבקוד, ולכן עריכה בניהול לא משנה אותן. עמוד חדש: `landingPages.js`, `sitemap.xml` וקישור ב-`WelcomePage`. עוד לא נבנו: תי"ל, אינטליגנציה כללית, מילולי, מתמטיקה, פרקי אבות, ו-prerender לעמוד הפתיחה.
+- ל-`index.html` יש תוכן קבוע בתוך `#root` (לסורקים בלי JavaScript; React מחליף אותו). הוא חייב להיות זהה לטקסטי `welcome.*` ב-`siteTexts.js`; עריכה דרך "עריכת טקסטים" לא משנה אותו.
 - משפטי החיפוש החשובים ללקוחה: "טוב לדעת, הכנה למבחני כניסה לסמינרים" ו"נעמי פרבשטיין, הכנה למבחני כניסה לסמינרים".
 - תוכנית קידום בחיפושי AI: `docs/AI_SEARCH_PLAN.md`.
 

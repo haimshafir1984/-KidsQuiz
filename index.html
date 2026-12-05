@@ -21,7 +21,21 @@
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📘</text></svg>" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- תוכן קבוע לסורקים שלא מריצים JavaScript. React מחליף אותו בעלייה.
+           הנוסחים זהים לברירות המחדל ב-src/data/siteTexts.js (נבדק ב-landingPages.test.js) -->
+      <main style="max-width:44rem;margin:0 auto;padding:2rem 1rem;font-family:Arial,sans-serif;line-height:1.7;color:#334155">
+        <h1>טוב לדעת - הכנה למבחני כניסה לסמינרים</h1>
+        <p>סביבת תרגול מקצועית ונעימה, עם משוב מידי שמאפשר לתלמידות להישאר מרוכזות, להבין מהר יותר ולחוות הצלחה לאורך הדרך.</p>
+        <h2>נעמי פרבשטיין, הכנה למבחני כניסה לסמינרים</h2>
+        <p>״טוב לדעת״ של נעמי פרבשטיין היא הכנה לסמינר בתרגול אונליין: הכנה למבחן הכניסה לסמינר, תרגול שאלות ומבחנים לדוגמה, עם משוב מידי.</p>
+        <ul>
+          <li><a href="/hachana-leseminar">הכנה למבחני כניסה לסמינרים</a></li>
+          <li><a href="/dinim-leseminar">שאלות בדינים למבחן לסמינר</a></li>
+          <li><a href="/tanach-leseminar">שאלות בתנ״ך למבחן לסמינר</a></li>
+        </ul>
+      </main>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

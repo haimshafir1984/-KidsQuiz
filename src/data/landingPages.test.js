@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest'
 import questions from './seedQuestions'
 import { LANDING_PAGES } from './landingPages'
 import { HOME_META } from './seo'
+import { TEXTS } from './siteTexts'
 import { renderLandingPage } from '../utils/landingHtml'
 
 const read = path => readFileSync(join(process.cwd(), path), 'utf8')
@@ -22,6 +23,13 @@ describe('עמודי נחיתה', () => {
       expect(read('public/sitemap.xml')).toContain(`/${slug}</loc>`)
       expect(read('src/pages/WelcomePage.jsx')).toContain(`'/${slug}'`)
     }
+  })
+
+  test('התוכן הקבוע ב-index.html זהה לטקסטים של עמוד הפתיחה ומקשר לעמודים', () => {
+    const html = read('index.html')
+    const ids = ['title', 'subtitle', 'about.title', 'about.text', 'about.link.seminar', 'about.link.dinim', 'about.link.tanach']
+    for (const id of ids) expect(html).toContain(`>${TEXTS[`welcome.${id}`]}</`)
+    for (const { slug } of LANDING_PAGES) expect(html).toContain(`href="/${slug}"`)
   })
 
   test('index.html זהה לערכי עמוד הפתיחה ב-seo.js', () => {
