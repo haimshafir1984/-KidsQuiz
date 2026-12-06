@@ -15,6 +15,7 @@ import { adminTrackRoutes, userTrackRoutes } from './routes/tracks.js'
 import { adminSiteRoutes, publicSiteRoutes } from './routes/site.js'
 import { adminTextRoutes, publicTextRoutes } from './routes/texts.js'
 import { CALLBACK_ROUTE, readNedarimConfig } from './nedarim.js'
+import { createMailer } from './mailer.js'
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
@@ -33,6 +34,8 @@ export async function buildApp({
   // תשלום מקוון: כבוי כל עוד NEDARIM_MOSAD ו-NEDARIM_API_VALID לא מוגדרים
   nedarim = readNedarimConfig(process.env, config.publicUrl),
   nedarimFetch = fetch,
+  // שליחת מיילים (שחזור סיסמה): כבויה כל עוד SMTP_HOST ו-MAIL_FROM לא מוגדרים
+  mailer = createMailer(process.env),
 }) {
   const app = Fastify({ logger: logger === true ? { serializers: { req: logRequest } } : logger, trustProxy: true, bodyLimit: 1024 * 1024 })
 
@@ -47,6 +50,9 @@ export async function buildApp({
   app.decorate('cloudflareOnly', cloudflareOnly)
   app.decorate('nedarim', nedarim)
   app.decorate('nedarimFetch', nedarimFetch)
+  app.decorate('mailer', mailer)
+  // שחזור סיסמה: מעט בקשות לכל מייל, כדי שלא ישמש להצפת תיבה של מישהו
+  app.decorate('resetLimiter', createAttemptLimiter({ maxPerIpAccount: 3, maxPerAccount: 5 }))
   app.decorateRequest('user', null)
 
   // זיהוי המשתמש מהעוגייה בכל בקשה

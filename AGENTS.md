@@ -107,6 +107,7 @@ KidsQuiz/
 | `/offline-download`       | OfflineDownloadPage    | מחובר + מנוי בתוקף (במצב שרת)      |
 | `/renew`                   | RenewPage              | מחובר שהמנוי שלו לא בתוקף (במצב שרת) |
 | `/terms` `/privacy` `/accessibility` | LegalPages     | ציבורי (טיוטה)                     |
+| `/forgot-password` `/reset-password` | ForgotPasswordPage / ResetPasswordPage | ציבורי (שחזור סיסמה במייל, `noindex`) |
 | `/age`                     | AgeSelectPage          | מחובר + פרופיל מלא + מצב עבודה נבחר |
 | `/subject`                 | SubjectSelectPage      | כנ"ל                               |
 | `/track`                   | TrackSelectPage        | כנ"ל                               |
@@ -310,8 +311,9 @@ npm run license:generate -- --customerName="שם הלקוח"
 
 - `server/` הוא שרת Fastify + PostgreSQL (ר' `server/README.md`). האתר עובד מולו רק כשנבנה עם `VITE_USE_API=true`; בלי הדגל (או בגרסת דסקטופ) הכול נשאר localStorage.
 - `src/utils/api.js` הוא לקוח ה-API (`API_ENABLED`, `api.get/post/put/patch/delete`, לא זורק שגיאות). `AppContext` במצב שרת: משחזר התחברות מ-`/auth/me`, טוען שאלות והתקדמות אחרי כניסה, שומר תוצאות ב-`/results`, ושינויי שאלות במסך הניהול נשלחים לשרת כהפרש בין הרשימה הקודמת לחדשה (`syncQuestionsToServer`). `login/register/updateUserProfile` אסינכרוניות.
-- `/admin` נפתח רק למשתמש עם `role === 'admin'` במצב שרת (`AdminRoute` ב-`App.jsx`); השרת בודק הרשאה בכל פעולה. מנהלים נוצרים רק בסקריפט `seed:admins`. אין עדיין שחזור סיסמה במייל: מנהל מאפס סיסמה במסך המשתמשים.
+- `/admin` נפתח רק למשתמש עם `role === 'admin'` במצב שרת (`AdminRoute` ב-`App.jsx`); השרת בודק הרשאה בכל פעולה. מנהלים נוצרים רק בסקריפט `seed:admins`. שחזור סיסמה במייל (SMTP, ר' הסעיף למטה) כבוי כל עוד לא הוגדרו `SMTP_HOST` ו-`MAIL_FROM`; בלעדיו מנהל מאפס סיסמה במסך המשתמשים.
 - נושאים שנוצרו בניהול נשמרים בשרת (טבלת `tracks`, מיגרציה 004, `server/src/routes/tracks.js`; סנכרון הפרש ב-`utils/tracksSync.js`). תלמיד לא מקבל נושא ריק ולא רואה תתי-נושאים ריקים. נושאים ישנים ששמורים רק בדפדפן מוצעים למנהל להעלאה (`LocalTracksNotice.jsx`). `whenSaved()` ב-AppContext: הודעת הצלחה בניהול רק אחרי אישור השרת. שאלה חדשה בלי מיקום נוספת בסוף, וברירת המחדל היא תרגול. נושא מובנה שנמחק או ששמו שונה נשמר כ-`hidden` (נשלח גם לתלמידים).
+- **שחזור סיסמה במייל** (`server/src/mailer.js`, `passwordReset.js`, מיגרציה 007, `POST /auth/forgot-password`, `/auth/reset-password/check`, `/auth/reset-password`): התשובה זהה למייל קיים ולא קיים, המייל נשלח ברקע, האסימון חד-פעמי לשעה ונשמר כ-hash, ומגיע בקישור אחרי `#` (לא נכנס ליומני nginx). איפוס מנתק את כל המכשירים ושולח הודעה על השינוי. 3 בקשות לכל זוג כתובת+מייל ו-5 לכל מייל ב-15 דקות. משתני סביבה ב-`kidsquiz-api`: `SMTP_HOST`, `SMTP_PORT` (587, ובפורט 465 מוצפן מההתחלה), `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`. מסכים: `ForgotPasswordPage.jsx`, `ResetPasswordPage.jsx`, טקסטים `reset.*`.
 - נתוני משתמשים ותוצאות למסך הניהול דרך `useAdminStats` (`src/utils/adminData.js`).
 - אבטחה ופרטיות (שרת): שם משתמש נוצר בשרת בלבד; הגבלת קצב לפי `CF-Connecting-IP` + נעילה זמנית אחרי כניסות כושלות (`server/src/limiter.js`); מנוי שפג חוסם את התוכן גם בהתחברות קיימת, בלי לנתק אותה (ר' תשלומים ומנויים); Turnstile אופציונלי (`TURNSTILE_SECRET` / `VITE_TURNSTILE_SITE_KEY`); זכות עיון ומחיקה (`PrivacyControls.jsx`, `userData.js`); הסכמה לתנאים נשמרת (מיגרציה 002).
 - ניהול במצב שרת: ניהול מנויים, חסימה, מחיקה וייצוא תלמיד ב-`AdminUsers.jsx` (הייצוא הוא קובץ Excel מהשרת: `GET /admin/users/:id/export?format=xlsx`, `server/src/exportXlsx.js`; חשבון חסום מקבל הודעה ייעודית רק אחרי סיסמה נכונה; שינוי סיסמה עצמי ב-`ChangePassword.jsx`; `useDialogA11y` שומר `onClose` ב-ref כדי שהקלדה בשדה בתוך מודאל לא תחזיר את המיקוד); שחזור שאלות ויומן ב-`AdminActivity.jsx`. דפי `/terms` `/privacy` `/accessibility` ב-`LegalPages.jsx` (טיוטה עד אישור הלקוחה, `LEGAL_DRAFT`).
@@ -376,7 +378,7 @@ npm run license:generate -- --customerName="שם הלקוח"
 6. **ניקיון:** מחיקת חשבון המנהל המנוטרל `email` (מ-1.12.2026, אם לא הייתה תקלה; פקודה ב-`docs/USER_ACTIONS_REMAINING.md`), שאלת הבדיקה "בדיקת מחיקה", מנהל שני, בדיקת התקנת קובץ ה-Offline, שש שאלות פגומות ב-grade-12, וחלקים ישנים ב-`server/README.md` וב-`docs/USER_ACTIONS_REMAINING.md`.
 7. **קובץ השאלות המשותף עם הלקוחה:** סעיפים פתוחים 3, 4, 7, 13, 15, 18, 20, 21, והלשונית "שינויים באתר" חסרים בה פריטי הסבב השלישי.
 8. **תוצאות ה-QA של Codex:** 29 עברו ו-60 לא נבדקו; שורות שעברו בכיסוי חלקי: C8, C10, C21, E14, H3, D4 (`docs/QA_REPORT_CODEX.md`, לא נכנס ל-Git).
-9. **שחזור סיסמה ואימות מייל** (שירות המייל נדחה), והתראות Dependabot בדחיפות ל-GitHub.
+9. **שחזור סיסמה במייל נבנה, וצריך להגדיר SMTP בשרת ולבדוק מייל אמיתי** (ר' `docs/DOKPLOY_API_SETUP.md`); אימות כתובת בהרשמה עדיין לא נבנה. התראות Dependabot בדחיפות ל-GitHub.
 
 **כללי עבודה לשני הכלים:** תשובות והערות קוד בעברית. פריסה ידנית ב-Dokploy: גיבוי, API, `/api/health`, WEB. לפני כל קומיט: `npm test`, `npm run lint`, `npm run build`, ובשינוי בשרת גם `cd server && npm test`. לא לדחוף קבצים לא קשורים (`design/`, קבצי docx/xlsx ב-`docs/`).
 
@@ -387,7 +389,8 @@ npm run license:generate -- --customerName="שם הלקוח"
 - [x] backend אמיתי לאימות, מנויים ותוצאות (מצב שרת)
 - [x] הגבלת מסך הניהול לפי תפקיד (במצב שרת)
 - [ ] בדיקת נדרים פלוס מול נדרים ופתיחת התשלום (ר' `docs/BILLING.md`)
-- [ ] שחזור סיסמה ואימות כתובת במייל (שירות המייל נדחה)
+- [x] שחזור סיסמה במייל (דורש הגדרת SMTP בשרת)
+- [ ] אימות כתובת מייל בהרשמה
 - [ ] נוסח משפטי סופי לדפי התנאים, הפרטיות והנגישות (`LEGAL_DRAFT`)
 - [x] פיצול `AdminPage.jsx` (1,548 ל-504 שורות) והוצאת העזרים של `AppContext.jsx` ל-`appHelpers.js`. נשאר: פיצול גוף ה-`AppProvider` (כ-880 שורות, מצב משותף) להוקים לפי תחום (Auth / שאלות / חידון / הולנד)
 - [x] בדיקות אוטומטיות (Vitest, `npm run test:ui`), lint (`npm run lint`) ו-CI (`.github/workflows/ci.yml`: אתר ושרת, בלי פריסה)

@@ -8,6 +8,8 @@ import Header from './components/shared/Header'
 import ScrollToTop from './components/shared/ScrollToTop'
 import WelcomePage from './pages/WelcomePage'
 import AuthPage from './pages/AuthPage'
+import ForgotPasswordPage from './pages/ForgotPasswordPage'
+import ResetPasswordPage from './pages/ResetPasswordPage'
 import ModePage from './pages/ModePage'
 import AgeSelectPage from './pages/AgeSelectPage'
 import SubjectSelectPage from './pages/SubjectSelectPage'
@@ -145,6 +147,8 @@ function AppRoutes() {
             <Route path="/accessibility" element={<AccessibilityPage />} />
             <Route path="/welcome" element={user && !editMode ? <Navigate to={user.role !== 'admin' && !profileComplete ? '/profile' : mode ? '/age' : '/mode'} replace /> : <WelcomePage />} />
             <Route path="/auth" element={user && !editMode ? <Navigate to={user.role !== 'admin' && !profileComplete ? '/profile' : mode ? '/age' : '/mode'} replace /> : <AuthPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/desktop-license" element={<DesktopLicensePage licenseStatus={desktopState.license} onRefresh={refreshDesktopState} />} />
             <Route path="/mode" element={<AuthRoute><ModePage /></AuthRoute>} />
             <Route path="/profile" element={<AuthRoute><ProfilePage /></AuthRoute>} />

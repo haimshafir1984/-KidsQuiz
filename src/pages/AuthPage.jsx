@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, Eye, EyeOff, KeyRound, LineChart, Lock, Mail, Phone, UserPlus2 } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, KeyRound, LineChart, Lock, Mail, Phone, UserPlus2 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { isDesktopRuntime } from '../utils/runtime'
 import { API_ENABLED } from '../utils/api'
 import Turnstile, { TURNSTILE_SITE_KEY } from '../components/shared/Turnstile'
 import T from '../components/shared/T'
+import PasswordInput from '../components/shared/PasswordInput'
 import { AUTH_META } from '../data/seo'
 import { usePageMeta } from '../utils/usePageMeta'
 import { useT } from '../context/TextsContext'
@@ -16,33 +17,6 @@ const FEATURE_CARDS = [
   { icon: LineChart, id: 'auth.feature.2' },
   { icon: Lock, id: 'auth.feature.3' },
 ]
-
-function PasswordInput({ value, onChange, placeholder, autoComplete }) {
-  const [visible, setVisible] = useState(false)
-  const t = useT()
-
-  return (
-    <div className="relative">
-      <input
-        type={visible ? 'text' : 'password'}
-        value={value}
-        onChange={onChange}
-        placeholder={placeholder}
-        autoComplete={autoComplete}
-        className="input-field pl-14"
-      />
-      <button
-        type="button"
-        onClick={() => setVisible(current => !current)}
-        className="absolute left-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-        aria-label={visible ? t('auth.password.hide') : t('auth.password.show')}
-        title={visible ? t('auth.password.hide') : t('auth.password.show')}
-      >
-        {visible ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-      </button>
-    </div>
-  )
-}
 
 // קישורי הדגמה: /auth?tab=register&start=tanakh-new מעביר אחרי ההרשמה ישר לנושא "תנך חדש"
 const START_TARGETS = {
@@ -357,6 +331,11 @@ export default function AuthPage() {
                     autoComplete="current-password"
                   />
                 </div>
+                {API_ENABLED && !desktop && (
+                  <p className="-mt-2 text-base">
+                    <Link to="/forgot-password" className="font-semibold text-blue-700 underline underline-offset-2"><T id="auth.forgot.link" /></Link>
+                  </p>
+                )}
               </>
             ) : (
               <div className="grid gap-5 sm:grid-cols-2">

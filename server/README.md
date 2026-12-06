@@ -25,6 +25,7 @@ npm test                        # נדרש בסיס נתונים מקומי kids
 | `TRIAL_DAYS` | תקופת ניסיון בהרשמה (180) |
 | `SESSION_DAYS` | תוקף התחברות תלמיד (30) |
 | `ADMIN_SESSION_DAYS` | תוקף התחברות מנהל (7) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | אופציונלי. שליחת מיילים לשחזור סיסמה. בלי `SMTP_HOST` ו-`MAIL_FROM` השחזור במייל כבוי |
 | `TURNSTILE_SECRET` | אופציונלי. כשמוגדר, הרשמה דורשת אימות Cloudflare Turnstile |
 
 ## עקרונות

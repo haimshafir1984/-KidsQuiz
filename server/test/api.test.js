@@ -20,6 +20,8 @@ const ORIGIN = { origin: 'http://localhost:5180', host: 'localhost:5180' }
 
 let pool
 let app
+// מייל מדומה: שומר את מה ש"נשלח" במקום לפנות לשרת מייל
+const mail = { enabled: true, sent: [], failNext: false, async send(message) { if (this.failNext) { this.failNext = false; throw new Error('smtp down') } this.sent.push(message) } }
 
 // עוזר: שולח בקשה עם עוגיית התחברות (אם יש)
 function client() {
@@ -56,7 +58,7 @@ before(async () => {
      VALUES ('מנהל', 'admin@example.com', $1, 'admin', 'מנהל', 'active')`,
     [await hashPassword('admin-pass-123')],
   )
-  app = await buildApp({ pool, rateLimitMax: 1000, authRateLimitMax: 1000 })
+  app = await buildApp({ pool, rateLimitMax: 1000, authRateLimitMax: 1000, mailer: mail })
 })
 
 after(async () => {
@@ -519,6 +521,101 @@ async function adminToken() {
   const res = await app.inject({ method: 'POST', url: '/api/auth/login', headers: ORIGIN, payload: { identifier: 'admin@example.com', password: 'admin-pass-123' } })
   return String(res.headers['set-cookie']).split('=')[1].split(';')[0]
 }
+
+describe('שחזור סיסמה במייל', () => {
+  const tokenFrom = message => message.text.match(/#token=([\w-]+)/)[1]
+  async function register(email, firstName = 'שחזור') {
+    const c = client()
+    const res = await c.call('POST', '/api/auth/register', student({ email, firstName, password: 'old-pass-1' }))
+    assert.equal(res.status, 200)
+    return { c, id: res.body.user.id }
+  }
+
+  test('בקשה למייל קיים שולחת קישור עם אסימון בסולמית, ובמייל שלא קיים התשובה זהה ולא נשלח דבר', async () => {
+    await register('reset-a@example.com')
+    mail.sent.length = 0
+    const known = await client().call('POST', '/api/auth/forgot-password', { email: 'Reset-A@Example.com ' })
+    const unknown = await client().call('POST', '/api/auth/forgot-password', { email: 'nobody-here@example.com' })
+    assert.deepEqual([known.status, known.body], [unknown.status, unknown.body])
+    assert.equal(mail.sent.length, 1)
+    const [message] = mail.sent
+    assert.equal(message.to, 'reset-a@example.com')
+    assert.match(message.text, /\/reset-password#token=[\w-]{40,}/, 'האסימון אחרי # ולא בשאילתה')
+    assert.ok(message.html.includes('reset-password#token='))
+    const stored = (await pool.query('SELECT token_hash FROM password_resets')).rows.map(row => row.token_hash).join()
+    assert.ok(!stored.includes(tokenFrom(message)), 'נשמר רק hash')
+  })
+
+  test('קלט לא תקין נדחה, חשבון חסום לא מקבל מייל, והגבלת קצב לכל מייל', async () => {
+    mail.sent.length = 0
+    for (const email of ['', 'abc', 'a@b', 'x'.repeat(250) + '@example.com']) {
+      assert.equal((await client().call('POST', '/api/auth/forgot-password', { email })).status, 400, email)
+    }
+    const { id } = await register('reset-blocked@example.com')
+    await pool.query('UPDATE users SET disabled = true WHERE id = $1', [id])
+    assert.equal((await client().call('POST', '/api/auth/forgot-password', { email: 'reset-blocked@example.com' })).status, 200)
+    assert.equal(mail.sent.length, 0)
+
+    const statuses = []
+    for (let index = 0; index < 4; index += 1) statuses.push((await client().call('POST', '/api/auth/forgot-password', { email: 'reset-limit@example.com' })).status)
+    assert.deepEqual(statuses, [200, 200, 200, 429])
+  })
+
+  test('איפוס מצליח: סיסמה חדשה נכנסת, הישנה לא, מתנתקים כל המכשירים, והקישור חד-פעמי', async () => {
+    const { c } = await register('reset-b@example.com')
+    assert.equal((await c.call('GET', '/api/auth/me')).body.user.email, 'reset-b@example.com')
+    mail.sent.length = 0
+    await client().call('POST', '/api/auth/forgot-password', { email: 'reset-b@example.com' })
+    const token = tokenFrom(mail.sent[0])
+    assert.equal((await client().call('POST', '/api/auth/reset-password/check', { token })).status, 200)
+
+    assert.equal((await client().call('POST', '/api/auth/reset-password', { token, password: 'short' })).status, 400)
+    assert.equal((await client().call('POST', '/api/auth/reset-password', { token, password: 'new-pass-22' })).status, 200)
+    assert.equal(mail.sent.at(-1).subject.includes('הסיסמה שונתה'), true, 'נשלחת הודעה על השינוי')
+
+    assert.equal((await c.call('GET', '/api/auth/me')).body.user, null, 'המכשיר הישן נותק')
+    assert.equal((await client().call('POST', '/api/auth/login', { identifier: 'reset-b@example.com', password: 'old-pass-1' })).status, 401)
+    assert.equal((await client().call('POST', '/api/auth/login', { identifier: 'reset-b@example.com', password: 'new-pass-22' })).status, 200)
+    assert.equal((await client().call('POST', '/api/auth/reset-password', { token, password: 'third-pass-3' })).status, 400, 'אסימון לא משמש פעמיים')
+    assert.equal((await client().call('POST', '/api/auth/reset-password/check', { token })).status, 400)
+  })
+
+  test('אסימון שגוי, פג תוקף, נדחה בבקשה חדשה, או של חשבון שנחסם - לא מתקבל', async () => {
+    const { id } = await register('reset-c@example.com')
+    mail.sent.length = 0
+    const ask = async () => { await client().call('POST', '/api/auth/forgot-password', { email: 'reset-c@example.com' }); return tokenFrom(mail.sent.at(-1)) }
+    for (const token of [undefined, '', 'abc', 'x'.repeat(43), 'y'.repeat(500)]) {
+      assert.equal((await client().call('POST', '/api/auth/reset-password', { token, password: 'new-pass-22' })).status, 400, String(token))
+    }
+    const first = await ask()
+    const second = await ask()
+    assert.equal((await client().call('POST', '/api/auth/reset-password', { token: first, password: 'new-pass-22' })).status, 400, 'בקשה חדשה מבטלת את הקודמת')
+    await pool.query(`UPDATE password_resets SET expires_at = now() - interval '1 minute' WHERE user_id = $1`, [id])
+    assert.equal((await client().call('POST', '/api/auth/reset-password', { token: second, password: 'new-pass-22' })).status, 400, 'פג תוקף')
+    await pool.query('DELETE FROM password_resets WHERE user_id = $1', [id])
+    const third = await ask()
+    await pool.query('UPDATE users SET disabled = true WHERE id = $1', [id])
+    assert.equal((await client().call('POST', '/api/auth/reset-password', { token: third, password: 'new-pass-22' })).status, 400, 'חשבון חסום')
+  })
+
+  test('כשל בשליחת המייל לא מפיל את הבקשה, ובלי הגדרת מייל השחזור כבוי', async () => {
+    await register('reset-d@example.com')
+    mail.failNext = true
+    assert.equal((await client().call('POST', '/api/auth/forgot-password', { email: 'reset-d@example.com' })).status, 200)
+    const off = await buildApp({ pool, rateLimitMax: 1000, authRateLimitMax: 1000, mailer: { enabled: false } })
+    const res = await off.inject({ method: 'POST', url: '/api/auth/forgot-password', payload: { email: 'reset-d@example.com' }, headers: ORIGIN })
+    assert.equal(res.statusCode, 503)
+    await off.close()
+  })
+
+  test('מחיקת חשבון מוחקת גם את בקשות השחזור שלו', async () => {
+    const { c, id } = await register('reset-e@example.com')
+    await client().call('POST', '/api/auth/forgot-password', { email: 'reset-e@example.com' })
+    assert.equal((await pool.query('SELECT 1 FROM password_resets WHERE user_id = $1', [id])).rowCount, 1)
+    assert.equal((await c.call('DELETE', '/api/auth/me', { password: 'old-pass-1' })).status, 200)
+    assert.equal((await pool.query('SELECT 1 FROM password_resets WHERE user_id = $1', [id])).rowCount, 0)
+  })
+})
 
 describe('בדיקות קבלה: חשבון חסום, ייצוא Excel והרשאות', () => {
   async function adminClient() {

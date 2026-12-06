@@ -7,6 +7,7 @@ import { requireAccount } from '../guards.js'
 import { readSubscriptionSettings } from '../subscriptionSettings.js'
 import { clientIp } from '../limiter.js'
 import { deleteUserAccount, exportUserData } from '../userData.js'
+import { buildChangedMail, buildResetMail, createResetToken, findValidReset } from '../passwordReset.js'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MIN_PASSWORD = 6
@@ -140,6 +141,55 @@ export default async function authRoutes(app) {
     await pool.query('UPDATE users SET password_hash = $2 WHERE id = $1', [request.user.id, await hashPassword(next)])
     await destroyOtherSessions(pool, request.user.id, request.cookies?.[config.cookieName])
     app.loginLimiter.recordSuccess(ip, limiterKey)
+    return { success: true }
+  })
+
+  // שחזור סיסמה במייל. התשובה זהה בין אם המייל קיים ובין אם לא, כדי לא לחשוף מי רשום באתר.
+  // המייל נשלח ברקע, כך שגם זמן התשובה לא מלמד על קיום החשבון
+  app.post('/forgot-password', strict, async (request, reply) => {
+    if (!app.mailer.enabled) return reply.code(503).send({ error: 'שחזור סיסמה במייל אינו זמין כרגע. אפשר לפנות למנהל המערכת' })
+    const email = clean(request.body?.email).toLowerCase()
+    if (!EMAIL_PATTERN.test(email) || email.length > 200) return reply.code(400).send({ error: 'כתובת המייל אינה תקינה' })
+
+    const ip = clientIp(request)
+    if (app.resetLimiter.isBlocked(ip, email)) return reply.code(429).send({ error: 'נשלחו כבר כמה בקשות. נסו שוב בעוד כמה דקות' })
+    app.resetLimiter.recordFailure(ip, email)
+
+    const { rows } = await pool.query('SELECT id, first_name, email FROM users WHERE lower(email) = $1 AND NOT disabled LIMIT 1', [email])
+    const user = rows[0]
+    if (user) {
+      const token = await createResetToken(pool, user.id)
+      const link = `${config.publicUrl.replace(/\/$/, '')}/reset-password#token=${token}`
+      app.mailer.send({ to: user.email, ...buildResetMail({ firstName: user.first_name, link }) })
+        .catch(error => request.log.error({ userId: user.id, mail: error.message }, 'שליחת מייל שחזור סיסמה נכשלה'))
+    }
+    return { success: true }
+  })
+
+  // בדיקה מוקדמת שהקישור עדיין תקף, כדי שלא יקלידו סיסמה לקישור שפג
+  app.post('/reset-password/check', strict, async (request, reply) => {
+    const found = await findValidReset(pool, request.body?.token)
+    if (!found) return reply.code(400).send({ error: 'הקישור כבר לא תקף. אפשר לבקש קישור חדש' })
+    return { success: true }
+  })
+
+  // בחירת סיסמה חדשה: האסימון חד-פעמי, וכל המכשירים מתנתקים. לא מתחברים אוטומטית
+  app.post('/reset-password', strict, async (request, reply) => {
+    const password = typeof request.body?.password === 'string' ? request.body.password : ''
+    if (password.length < MIN_PASSWORD) return reply.code(400).send({ error: `הסיסמה צריכה להכיל לפחות ${MIN_PASSWORD} תווים` })
+    if (password.length > MAX_PASSWORD) return reply.code(400).send({ error: 'הסיסמה ארוכה מדי' })
+    const found = await findValidReset(pool, request.body?.token)
+    if (!found) return reply.code(400).send({ error: 'הקישור כבר לא תקף. אפשר לבקש קישור חדש' })
+
+    const passwordHash = await hashPassword(password)
+    // בתנאי שהאסימון עוד לא נוצל: שתי בקשות במקביל לא יצליחו שתיהן
+    const claimed = await pool.query('UPDATE password_resets SET used_at = now() WHERE id = $1 AND used_at IS NULL RETURNING id', [found.reset_id])
+    if (claimed.rowCount === 0) return reply.code(400).send({ error: 'הקישור כבר לא תקף. אפשר לבקש קישור חדש' })
+    await pool.query('UPDATE users SET password_hash = $2 WHERE id = $1', [found.id, passwordHash])
+    await pool.query('UPDATE password_resets SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [found.id])
+    await pool.query('DELETE FROM sessions WHERE user_id = $1', [found.id])
+    app.mailer.send({ to: found.email, ...buildChangedMail({ firstName: found.first_name }) })
+      .catch(error => request.log.error({ userId: found.id, mail: error.message }, 'שליחת הודעת שינוי סיסמה נכשלה'))
     return { success: true }
   })
 

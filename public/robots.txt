@@ -7,6 +7,8 @@ Disallow: /exam-intro
 Disallow: /profile
 Disallow: /mode
 Disallow: /renew
+Disallow: /forgot-password
+Disallow: /reset-password
 Disallow: /offline-download
 Disallow: /holland-questionnaire
 Disallow: /holland-result
