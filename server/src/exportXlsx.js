@@ -144,3 +144,43 @@ export async function buildStudentWorkbook(data, extra = {}) {
 
   return workbook
 }
+
+// דוח כספים למנהל: גיליון תשלומים (לפי המסננים) וגיליון סיכום. payments ו-summary מ-loadFinanceExport
+export async function buildPaymentsWorkbook({ payments, summary }, filters = {}) {
+  const workbook = new ExcelJS.Workbook()
+  workbook.creator = 'KidsQuiz'
+  workbook.created = new Date()
+  const money = agorot => agorot / 100
+
+  addSheet(workbook, 'תשלומים', [
+    { header: 'תאריך', key: 'date', width: 20, style: { numFmt: 'dd/mm/yyyy hh:mm' } },
+    { header: 'שם', key: 'name', width: 22 },
+    { header: 'מייל', key: 'email', width: 30 },
+    { header: 'טלפון', key: 'phone', width: 16 },
+    { header: 'מסלול', key: 'plan', width: 22 },
+    { header: 'סכום (₪)', key: 'amount', width: 14, style: { numFmt: '#,##0.00' } },
+    { header: 'תשלומים', key: 'installments', width: 10 },
+    { header: 'אמצעי תשלום', key: 'method', width: 16 },
+    { header: 'סטטוס', key: 'status', width: 12 },
+    { header: 'מספר עסקה', key: 'transaction', width: 18 },
+    { header: 'הערה', key: 'note', width: 30 },
+  ], payments.map(item => ({
+    date: asDate(item.at), name: item.name, email: item.email, phone: item.phone, plan: item.planName,
+    amount: money(item.amountAgorot), installments: item.installments,
+    method: label(METHOD_LABELS, item.method), status: label(PAYMENT_STATUS_LABELS, item.status),
+    transaction: item.transactionId, note: item.note,
+  })))
+
+  const range = filters.from || filters.to ? `${filters.from || 'ההתחלה'} עד ${filters.to || 'היום'}` : 'כל התקופה'
+  addSheet(workbook, 'סיכום', [
+    { header: 'נושא', key: 'topic', width: 28 },
+    { header: 'מספר תשלומים', key: 'count', width: 16 },
+    { header: 'סכום (₪)', key: 'amount', width: 16, style: { numFmt: '#,##0.00' } },
+  ], [
+    { topic: `סך הכול (${range})`, count: summary.count, amount: money(summary.totalAgorot) },
+    { topic: 'מזה: תשלום מקוון', count: summary.onlineCount, amount: money(summary.onlineAgorot) },
+    { topic: 'מזה: רישום ידני', count: summary.manualCount, amount: money(summary.manualAgorot) },
+    { topic: 'ממוצע לתשלום', count: null, amount: money(summary.averageAgorot) },
+  ])
+  return workbook
+}

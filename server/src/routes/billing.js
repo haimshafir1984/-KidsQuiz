@@ -10,6 +10,8 @@ import {
   MANUAL_METHODS, MANUAL_PROVIDER, confirmWithClient, createPendingPayment, lockUser, publicPayment, publicPlan, withTransaction,
 } from '../billing.js'
 import { UUID_PATTERN } from '../validators.js'
+import { buildFinanceReport, loadFinanceExport, parseFinanceFilters } from '../finance.js'
+import { buildPaymentsWorkbook } from '../exportXlsx.js'
 import { SUBSCRIPTION_SETTINGS_KEY, isValidSubscriptionSettings, readSubscriptionSettings } from '../subscriptionSettings.js'
 
 const MAX_AMOUNT_AGOROT = 10_000_000
@@ -207,6 +209,27 @@ export async function adminBillingRoutes(app) {
       return reply.code(result.reason === 'not_found' ? 404 : 409).send({ error: result.reason === 'not_found' ? 'הרשומה לא נמצאה' : 'לא ניתן לאשר את התשלום הזה' })
     }
     return { success: true }
+  })
+
+  // דוח כספים: סיכומים, טבלה מסוננת ומנויים שעומדים לפוג. לקריאה בלבד
+  app.get('/finance', async (request, reply) => {
+    const parsed = parseFinanceFilters(request.query)
+    if (parsed.error) return reply.code(400).send({ error: parsed.error })
+    return buildFinanceReport(pool, parsed.filters)
+  })
+
+  // אותו דוח כקובץ Excel (גיליון תשלומים וגיליון סיכום). הייצוא נרשם ביומן
+  app.get('/finance/export', async (request, reply) => {
+    const parsed = parseFinanceFilters(request.query)
+    if (parsed.error) return reply.code(400).send({ error: parsed.error })
+    const data = await loadFinanceExport(pool, parsed.filters)
+    await audit(pool, request.user.id, 'export', 'payments', null, { ...parsed.filters, rows: data.payments.length })
+    const buffer = await (await buildPaymentsWorkbook(data, parsed.filters)).xlsx.writeBuffer()
+    const fileName = `תשלומים_${new Date().toISOString().slice(0, 10)}.xlsx`
+    return reply
+      .header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      .header('Content-Disposition', `attachment; filename="payments.xlsx"; filename*=UTF-8''${encodeURIComponent(fileName)}`)
+      .send(Buffer.from(buffer))
   })
 
   app.get('/users/:id/payments', async request => {

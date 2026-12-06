@@ -855,6 +855,65 @@ describe('תשלומים: גישה מוגבלת, אישור תשלום וריש�
     assert.ok(log.includes('record_payment') && log.includes('cancel_payment'))
   })
 
+  test('דוח כספים: מנהל בלבד, סינון וחיפוש, בלי מזהה פנימי לרישום ידני, וייצוא ל-Excel ביומן', async () => {
+    const { c, id } = await newStudent('fin-report@example.com', 'דוח')
+    await admin.call('POST', `/api/admin/users/${id}/payments`, { requestId: crypto.randomUUID(), method: 'cash', amountAgorot: 4500, durationDays: 30 })
+    await pool.query(
+      `INSERT INTO payments (user_id, payer_name, plan_name, amount_agorot, duration_days, status, method, provider, provider_transaction_id, installments, paid_at)
+       VALUES ($1, 'דוח כהן', 'שנתי', 24000, 365, 'paid', 'online', 'nedarim', 'N-FIN-1', 3, now())`, [id],
+    )
+    await pool.query(
+      `INSERT INTO payments (user_id, payer_name, plan_name, amount_agorot, duration_days, status, method, provider)
+       VALUES ($1, 'דוח כהן', 'נטוש', 9900, 30, 'pending', 'online', 'nedarim')`, [id],
+    )
+
+    // תלמיד ואורח לא רואים את הדוח
+    assert.equal((await c.call('GET', '/api/admin/finance')).status, 403)
+    assert.equal((await c.call('GET', '/api/admin/finance/export')).status, 403)
+    assert.equal((await client().call('GET', '/api/admin/finance')).status, 401)
+
+    const mine = (await admin.call('GET', '/api/admin/finance?q=fin-report@example.com')).body
+    assert.equal(mine.filtered.count, 2, 'ברירת המחדל: רק ששולמו, בלי הזמנה שלא הושלמה')
+    assert.equal(mine.filtered.totalAgorot, 28500)
+    assert.equal(mine.filtered.onlineAgorot, 24000)
+    assert.equal(mine.filtered.manualAgorot, 4500)
+    assert.equal(mine.filtered.averageAgorot, 14250)
+    const online = mine.payments.find(item => item.method === 'online')
+    assert.equal(online.transactionId, 'N-FIN-1')
+    assert.equal(online.installments, 3)
+    assert.equal(online.name, 'דוח כהן')
+    assert.equal(mine.payments.find(item => item.method === 'cash').transactionId, '', 'רישום ידני לא מציג מזהה פנימי')
+    assert.ok(mine.totals.allCount >= 2 && mine.totals.monthAgorot >= 28500 && mine.totals.yearAgorot >= mine.totals.monthAgorot)
+
+    const body = async query => (await admin.call('GET', `/api/admin/finance?q=fin-report@example.com&${query}`)).body
+    assert.deepEqual((await body('method=online')).payments.map(item => item.method), ['online'])
+    assert.deepEqual((await body('method=manual')).payments.map(item => item.method), ['cash'])
+    assert.equal((await body('status=pending')).filtered.count, 1)
+    assert.equal((await body('status=cancelled')).filtered.count, 0)
+    assert.equal((await body('from=2999-01-01')).filtered.count, 0)
+    assert.equal((await body('from=2000-01-01&to=2999-12-31')).filtered.count, 2)
+    assert.equal((await body('status=nonsense&method=nonsense')).filtered.count, 2, 'ערך לא מוכר חוזר לברירת המחדל')
+    assert.equal((await admin.call('GET', '/api/admin/finance?q=%25')).body.filtered.count, 0, 'תווי חיפוש מיוחדים נחשבים טקסט רגיל')
+    for (const bad of ['from=2026-13-40', 'to=abc', 'from=2026-12-31&to=2026-01-01']) {
+      assert.equal((await admin.call('GET', `/api/admin/finance?${bad}`)).status, 400, bad)
+    }
+
+    const response = await app.inject({
+      method: 'GET', url: '/api/admin/finance/export?q=fin-report@example.com',
+      headers: { ...ORIGIN, cookie: `${config.cookieName}=${await adminToken()}` },
+    })
+    assert.equal(response.statusCode, 200)
+    assert.match(response.headers['content-type'], /spreadsheetml\.sheet/)
+    assert.match(decodeURIComponent(response.headers['content-disposition']), /תשלומים_\d{4}-\d{2}-\d{2}\.xlsx/)
+    const workbook = new ExcelJS.Workbook()
+    await workbook.xlsx.load(response.rawPayload)
+    assert.deepEqual(workbook.worksheets.map(sheet => sheet.name), ['תשלומים', 'סיכום'])
+    assert.equal(workbook.getWorksheet('תשלומים').rowCount, 3)
+    assert.equal(workbook.getWorksheet('סיכום').getRow(2).getCell(3).value, 285)
+    const log = (await pool.query(`SELECT after FROM audit_log WHERE action = 'export' AND entity = 'payments'`)).rows
+    assert.ok(log.length >= 1 && log[0].after.rows === 2, 'הייצוא נרשם ביומן')
+  })
+
   test('מחיקת חשבון שומרת את רשומת התשלום בלי קישור לחשבון', async () => {
     const { c, id } = await newStudent('pay-delete@example.com', 'נמחק')
     const requestId = crypto.randomUUID()

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Users, BookCopy, History, Settings } from 'lucide-react'
+import { Users, BookCopy, History, Settings, Wallet } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import AdminUsers from './AdminUsers'
 import AdminActivity from './AdminActivity'
@@ -11,6 +11,7 @@ import { TabButton, SummaryHeader } from './admin/AdminTabs'
 import ContentTab from './admin/content/ContentTab'
 import LocalTracksNotice from './admin/LocalTracksNotice'
 import SiteSettingsTab from './admin/SiteSettingsTab'
+import FinanceTab from './admin/FinanceTab'
 
 export default function AdminPage() {
   const { questions, storageError, clearStorageError, localOnlyTracks, uploadLocalTracks, dismissLocalTracks } = useApp()
@@ -72,6 +73,14 @@ export default function AdminPage() {
           icon={Users}
           onClick={() => setActiveTab('users')}
         />
+        {API_ENABLED && (
+          <TabButton
+            active={activeTab === 'finance'}
+            label="כספים"
+            icon={Wallet}
+            onClick={() => setActiveTab('finance')}
+          />
+        )}
         <TabButton
           active={activeTab === 'settings'}
           label="הגדרות האתר"
@@ -89,6 +98,7 @@ export default function AdminPage() {
       </div>
 
       {activeTab === 'users' && <AdminUsers stats={adminStats} />}
+      {activeTab === 'finance' && <FinanceTab />}
       {activeTab === 'activity' && <AdminActivity />}
       {activeTab === 'settings' && <SiteSettingsTab pushToast={pushToast} />}
 
