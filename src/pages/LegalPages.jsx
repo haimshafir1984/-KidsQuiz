@@ -85,7 +85,7 @@ export function AccessibilityPage() {
   )
 }
 
-const CREDIT_URL = 'https://flowsbiz.com/'
+const CREDIT_URL = 'https://studio.flowsbiz.com/'
 
 // קרדיט לבונה האתר. בגרסת הדסקטופ קישורים חיצוניים חסומים (ואין בהכרח אינטרנט), ולכן שם מוצג טקסט בלבד
 function SiteCredit() {

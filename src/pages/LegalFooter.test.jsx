@@ -14,7 +14,7 @@ describe('קרדיט בתחתית האתר', () => {
   test('באתר: קישור ל-flowsbiz שנפתח בלשונית חדשה ובטוחה', () => {
     renderFooter()
     const link = screen.getByRole('link', { name: /flowsbiz/ })
-    expect(link.getAttribute('href')).toBe('https://flowsbiz.com/')
+    expect(link.getAttribute('href')).toBe('https://studio.flowsbiz.com/')
     expect(link.getAttribute('target')).toBe('_blank')
     expect(link.getAttribute('rel')).toContain('noopener')
   })
