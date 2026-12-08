@@ -3,6 +3,15 @@
 const PASSAGE_MIN_LENGTH = 150
 export const LONG_QUESTION_LENGTH = 220
 
+// שורה בלי אותיות בעברית (סדרת מספרים, משפט באנגלית) נקראת משמאל לימין.
+// העטיפה בתווי בידוד משפיעה על התצוגה בלבד
+export function isolateLtr(text = '') {
+  return String(text)
+    .split('\n')
+    .map(line => (/[\u0590-\u05FF]/.test(line) || !/[A-Za-z0-9¼½¾]/.test(line) ? line : `\u2066${line.trim()}\u2069`))
+    .join('\n')
+}
+
 export function splitPassage(text = '') {
   const full = String(text).replace(/\r\n/g, '\n').trim()
   const parts = full.split(/\n\s*\n/)

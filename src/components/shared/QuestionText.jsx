@@ -1,4 +1,4 @@
-import { LONG_QUESTION_LENGTH, splitPassage } from '../../utils/questionText'
+import { LONG_QUESTION_LENGTH, isolateLtr, splitPassage } from '../../utils/questionText'
 
 // נוסח השאלה. בהבנת הנקרא הקטע מוצג בנפרד, בגופן עדין, והשאלה מתחתיו
 export default function QuestionText({ text, as: Tag = 'h1', className = '' }) {
@@ -14,7 +14,7 @@ export default function QuestionText({ text, as: Tag = 'h1', className = '' }) {
         </div>
       )}
       <Tag className={`whitespace-pre-line text-right ${compact ? 'study-question--compact' : 'study-question'} ${passage ? 'mt-4' : ''} ${className}`}>
-        {question}
+        {isolateLtr(question)}
       </Tag>
     </>
   )

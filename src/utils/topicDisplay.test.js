@@ -53,7 +53,7 @@ describe('איחוד נושאים בתצוגה', () => {
       ['תנ"ך', 'דינים', 'פרקי אבות', 'מעגל השנה', 'שבת', 'תפילה וברכות', 'אינטליגנציה יהודית'],
     )
     expect(groups[2].sections.map(section => section.title)).toEqual(['שפה', 'מתמטיקה', null])
-    expect(groups[2].sections[1].items.map(card => card.title)).toEqual(['מתמטיקה: סדרות מספרים', 'השלמת סדרות'])
+    expect(groups[2].sections[1].items.map(card => card.title)).toEqual(['מתמטיקה: סדרות מספרים', 'מתמטיקה: שאלות מילוליות', 'השלמת סדרות'])
     const cards = groups.flatMap(group => group.sections.flatMap(section => section.items))
     expect(new Set(cards.map(card => card.title)).size).toBe(cards.length)
     expect(cards.map(card => card.title)).toContain('נושא שנוסף בניהול')

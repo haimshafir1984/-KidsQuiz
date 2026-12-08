@@ -6,6 +6,7 @@ import { SHABBAT_NEW_SUBJECT, SHABBAT_NEW_LEVEL_LIST } from './shabbatNewQuestio
 import { LAWS_NEW_SUBJECT, LAWS_NEW_LEVEL_LIST } from './lawsNewQuestions.js'
 import { JEWISH_NEW_SUBJECT, JEWISH_NEW_LEVEL_LIST } from './jewishIntelligenceNewQuestions.js'
 import { PIRKEI_NEW_SUBJECT, PIRKEI_NEW_LEVEL_LIST } from './pirkeiAvotNewQuestions.js'
+import { ENGLISH_LEVEL_LIST, ENGLISH_SUBJECT, WORD_PROBLEMS_SUBJECT } from './mathEnglishQuestions.js'
 
 const BASE_SUBJECTS = {
   tanakh: {
@@ -296,6 +297,27 @@ const BASE_SUBJECTS = {
     hover: 'hover:border-slate-300',
     emoji: '🔢',
   },
+  mathWordProblems: {
+    label: WORD_PROBLEMS_SUBJECT,
+    aliases: [],
+    questionTypes: 'סגורות',
+    levels: [],
+    activities: ['practice'],
+    tone: 'bg-cyan-50 text-cyan-600',
+    hover: 'hover:border-cyan-300',
+    emoji: '➗',
+  },
+  english: {
+    label: ENGLISH_SUBJECT,
+    aliases: [],
+    questionTypes: 'סגורות, פתוחות והסבר',
+    levels: ENGLISH_LEVEL_LIST,
+    levelsKind: 'subtopic',
+    activities: ['practice'],
+    tone: 'bg-blue-50 text-blue-600',
+    hover: 'hover:border-blue-300',
+    emoji: '🔤',
+  },
   holland: {
     label: 'שאלון הולנד',
     aliases: [],
@@ -333,6 +355,8 @@ export const SUBJECT_CATALOG = {
     BASE_SUBJECTS.generalIntelligence,
     BASE_SUBJECTS.numberSeries,
     BASE_SUBJECTS.seriesCompletion,
+    BASE_SUBJECTS.mathWordProblems,
+    BASE_SUBJECTS.english,
   ],
   'grade-12': [
     { ...BASE_SUBJECTS.verbalVocabulary, levels: ['רמה 1', 'רמה 2', 'רמה 3'] },

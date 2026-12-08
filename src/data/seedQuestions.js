@@ -1,6 +1,7 @@
 import importedDemoQuestions from './importedDemoQuestions.js'
 import importedChallengeQuestions from './importedChallengeQuestions.js'
 import seriesCompletionQuestions from './seriesCompletionQuestions.js'
+import mathEnglishQuestions from './mathEnglishQuestions.js'
 import tanakhNewQuestions from './tanakhNewQuestions.js'
 import generalIntelligenceNewQuestions from './generalIntelligenceNewQuestions.js'
 import yearCycleNewQuestions from './yearCycleNewQuestions.js'
@@ -414,6 +415,7 @@ const allQuestions = [
   ...importedChallengeQuestions,
   ...thinkingChallengeQuestions,
   ...seriesCompletionQuestions,
+  ...mathEnglishQuestions,
   ...tanakhNewQuestions,
   ...generalIntelligenceNewQuestions,
   ...yearCycleNewQuestions,

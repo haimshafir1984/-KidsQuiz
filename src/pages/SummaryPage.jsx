@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { ArrowLeft, RotateCcw, Star } from 'lucide-react'
 import { summaryFeedback } from '../utils/feedback'
-import { splitPassage } from '../utils/questionText'
+import { isolateLtr, splitPassage } from '../utils/questionText'
 import { formatCorrectAnswer, formatUserAnswer } from '../utils/questionAnswers'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
@@ -87,7 +87,7 @@ function AnswerSection({ title, tone, items }) {
               {result.question.groupTitle && (
                 <div className="mb-2 text-xs font-bold text-slate-500">{result.question.groupTitle}</div>
               )}
-              <h3 className="whitespace-pre-line font-bold text-slate-900">{splitPassage(result.question.text).question}</h3>
+              <h3 className="whitespace-pre-line font-bold text-slate-900">{isolateLtr(splitPassage(result.question.text).question)}</h3>
               {splitPassage(result.question.text).passage && (
                 <details className="mt-2 text-sm text-slate-700">
                   <summary className="cursor-pointer font-semibold">הצגת קטע הקריאה</summary>
