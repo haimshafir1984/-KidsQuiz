@@ -257,6 +257,7 @@ npm run license:generate -- --customerName="שם הלקוח"
 
 - `window.desktopAPI` (נחשף דרך `preload.cjs`) קיים רק בגרסת הדסקטופ; `runtime.js` בודק את קיומו.
 - הרישיון (`license.json`) נחתם ב-HMAC ונבדק ב-`electron/main.cjs`; תוקף ברירת מחדל 180 יום מהפעלה ראשונה.
+- **הורדה אחת:** עמוד ההורדה מוריד את ההתקנה ואת `kidsquiz-license.json` (`GET /api/offline-license`, `server/src/routes/license.js`: למנוי בתוקף, עד סוף המנוי). כשאין רישיון תקף התוכנה לוקחת אותו לבד מתיקיית ההורדות. הבדיקה ב-`electron/license.cjs`; סדר השדות בשרת ובתוכנה חייב להיות זהה, וגם `KQ_LICENSE_SECRET` (ברירת המחדל משותפת, ולא להגדיר אותו בשרת בלבד). `license:generate` נשאר לרישיון ידני.
 - אבטחה: CSP מוגדר ב-`index.html`, וחלון ה-Electron חוסם פתיחת חלונות חדשים וניווט לכתובות חיצוניות (`setWindowOpenHandler` + `will-navigate`).
 
 ---

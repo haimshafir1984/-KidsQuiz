@@ -1,6 +1,10 @@
 // בדיקות API מול PostgreSQL אמיתי. מריצים: npm test (נדרש בסיס נתונים kidsquiz_test מקומי).
 import { after, before, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createPool } from '../src/db.js'
 import { migrate } from '../src/migrate.js'
 import { applyAllContentPatches, applyContentPatch } from '../src/contentPatch.js'
@@ -1712,5 +1716,25 @@ describe('מנהלים ודפים משפטיים', () => {
     assert.equal((await client().call('GET', '/api/legal')).body.content.operator, 'מפעיל לבדיקה')
     assert.equal((await admin.call('DELETE', '/api/admin/legal')).status, 200)
     assert.equal((await client().call('GET', '/api/legal')).body.content.draft, true)
+  })
+})
+
+describe('רישיון אופליין', () => {
+  test('רק למחובר, והקובץ מתקבל בתוכנה ונמצא לבד בתיקיית ההורדות', async () => {
+    assert.equal((await client().call('GET', '/api/offline-license')).status, 401)
+    const session = client()
+    await session.call('POST', '/api/auth/login', { identifier: 'admin@example.com', password: 'admin-pass-123' })
+    const { status, body } = await session.call('GET', '/api/offline-license')
+    assert.equal(status, 200)
+
+    const desktop = createRequire(import.meta.url)('../../electron/license.cjs')
+    assert.equal(desktop.validateLicense(body.license).valid, true)
+    assert.equal(desktop.validateLicense({ ...body.license, endDate: '2999-01-01' }).reason, 'invalid_signature')
+
+    const folder = mkdtempSync(join(tmpdir(), 'kq-license-'))
+    assert.equal(desktop.findDownloadedLicense(folder), null)
+    writeFileSync(join(folder, 'kidsquiz-license (1).json'), JSON.stringify(body.license))
+    assert.equal(desktop.findDownloadedLicense(folder).signature, body.license.signature)
+    rmSync(folder, { recursive: true, force: true })
   })
 })

@@ -16,6 +16,7 @@ import { adminSiteRoutes, publicSiteRoutes } from './routes/site.js'
 import { adminTextRoutes, publicTextRoutes } from './routes/texts.js'
 import { adminInterviewRoutes, userInterviewRoutes } from './routes/interview.js'
 import { adminAccountRoutes } from './routes/admins.js'
+import { offlineLicenseRoutes } from './routes/license.js'
 import { adminLegalRoutes, publicLegalRoutes } from './routes/legal.js'
 import { CALLBACK_ROUTE, readNedarimConfig } from './nedarim.js'
 import { createMailer } from './mailer.js'
@@ -101,6 +102,7 @@ export async function buildApp({
   await app.register(userInterviewRoutes, { prefix: '/api' })
   await app.register(adminInterviewRoutes, { prefix: '/api/admin' })
   await app.register(adminAccountRoutes, { prefix: '/api/admin' })
+  await app.register(offlineLicenseRoutes, { prefix: '/api' })
   await app.register(publicLegalRoutes, { prefix: '/api' })
   await app.register(adminLegalRoutes, { prefix: '/api/admin' })
 
