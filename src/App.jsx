@@ -17,6 +17,7 @@ import TrackSelectPage from './pages/TrackSelectPage'
 import ExamIntroPage from './pages/ExamIntroPage'
 import QuizPage from './pages/QuizPage'
 import SummaryPage from './pages/SummaryPage'
+import InterviewPage from './pages/InterviewPage'
 import HollandQuestionnairePage from './pages/HollandQuestionnairePage'
 import HollandResultPage from './pages/HollandResultPage'
 import AdminPage from './pages/AdminPage'
@@ -160,6 +161,7 @@ function AppRoutes() {
             <Route path="/exam-intro" element={<ModeRoute><ExamIntroPage /></ModeRoute>} />
             <Route path="/quiz" element={<ModeRoute><QuizPage /></ModeRoute>} />
             <Route path="/summary" element={<ModeRoute><SummaryPage /></ModeRoute>} />
+            <Route path="/interview" element={<ModeRoute><InterviewPage /></ModeRoute>} />
             <Route path="/holland-questionnaire" element={<ModeRoute><HollandQuestionnairePage /></ModeRoute>} />
             <Route path="/holland-result" element={<ModeRoute><HollandResultPage /></ModeRoute>} />
             <Route path="/admin" element={<AdminRoute><AdminPage /></AdminRoute>} />

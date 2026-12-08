@@ -7,6 +7,7 @@ const KEYS = {
   QUIZ_PROGRESS: 'kq_quiz_progress',
   SITE_SETTINGS: 'kq_site_settings',
   CONTENT_VERSION: 'kq_content_version',
+  INTERVIEW: 'kq_interview',
 }
 
 function getTrackDefaults() {
@@ -48,6 +49,19 @@ export function getCustomTracks() {
 
 export function saveCustomTracks(tracks) {
   return safeSetItem(KEYS.TRACKS, tracks)
+}
+
+// שאלון הריאיון כפי שנערך בניהול (השאלות בלבד, לא תשובות)
+export function getInterview() {
+  return safeParse(localStorage.getItem(KEYS.INTERVIEW), null)
+}
+
+export function saveInterview(content) {
+  return safeSetItem(KEYS.INTERVIEW, content)
+}
+
+export function clearInterview() {
+  localStorage.removeItem(KEYS.INTERVIEW)
 }
 
 export function getSiteSettings() {

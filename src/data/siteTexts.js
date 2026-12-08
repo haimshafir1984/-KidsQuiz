@@ -169,6 +169,8 @@ export const TEXTS = {
   'subject.card.questions': '{count} שאלות',
   'subject.continue': 'להמשיך',
   'subject.back': 'חזרה לבחירת קטגוריה',
+  'subject.interview.card': 'שאלון אישי',
+  'subject.interview.text': 'שאלות להתאמן עליהן לפני הריאיון',
   'subject.alert.noExam': 'עדיין אין מספיק שאלות זמינות עבור המבחן הכללי.',
   'subject.alert.noQuestions': 'עדיין אין שאלות זמינות עבור הנושא הזה.',
   ...groupTexts,

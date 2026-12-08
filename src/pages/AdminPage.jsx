@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Users, BookCopy, History, Settings, Wallet } from 'lucide-react'
+import { Users, BookCopy, History, Settings, Wallet, MessageCircle } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import AdminUsers from './AdminUsers'
 import AdminActivity from './AdminActivity'
@@ -12,6 +12,7 @@ import ContentTab from './admin/content/ContentTab'
 import LocalTracksNotice from './admin/LocalTracksNotice'
 import SiteSettingsTab from './admin/SiteSettingsTab'
 import FinanceTab from './admin/FinanceTab'
+import InterviewTab from './admin/InterviewTab'
 
 export default function AdminPage() {
   const { questions, storageError, clearStorageError, localOnlyTracks, uploadLocalTracks, dismissLocalTracks } = useApp()
@@ -82,6 +83,12 @@ export default function AdminPage() {
           />
         )}
         <TabButton
+          active={activeTab === 'interview'}
+          label="שאלון הריאיון"
+          icon={MessageCircle}
+          onClick={() => setActiveTab('interview')}
+        />
+        <TabButton
           active={activeTab === 'settings'}
           label="הגדרות האתר"
           icon={Settings}
@@ -99,6 +106,7 @@ export default function AdminPage() {
 
       {activeTab === 'users' && <AdminUsers stats={adminStats} />}
       {activeTab === 'finance' && <FinanceTab />}
+      {activeTab === 'interview' && <InterviewTab pushToast={pushToast} />}
       {activeTab === 'activity' && <AdminActivity />}
       {activeTab === 'settings' && <SiteSettingsTab pushToast={pushToast} />}
 

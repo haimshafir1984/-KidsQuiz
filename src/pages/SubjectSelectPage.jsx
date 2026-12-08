@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import T from '../components/shared/T'
 import { useT } from '../context/TextsContext'
@@ -6,11 +7,13 @@ import { GENERAL_EXAM_QUESTION_COUNT } from '../context/appHelpers'
 import { GENERAL_EXAM_SUBJECT, getGradeConfig, SUBJECT_TONES } from '../data/learningTracks'
 import { HOLLAND_QUESTIONS } from '../data/hollandQuestionnaire'
 import { groupSubjectTracks, topicTiles } from '../utils/topicDisplay'
+import { useInterviewContent } from '../utils/useInterviewContent'
 
 export default function SubjectSelectPage() {
   const navigate = useNavigate()
   const { selectedGrade, chooseSubject, placedQuestions, trackCatalog, prepareQuiz, getSavedQuizProgress } = useApp()
   const t = useT()
+  const { content: interview } = useInterviewContent()
 
   if (!selectedGrade) {
     return <Navigate to="/age" replace />
@@ -126,6 +129,32 @@ export default function SubjectSelectPage() {
     )
   }
 
+  // פרק הריאיון: רק בהכנה לסמינר, אחרי קבוצת האינטליגנציה הכללית ולפני "נושאים נוספים"
+  const interviewAfter = selectedGrade === 'grade-8' && interview?.visible
+    ? groupedTracks.filter(group => group.key !== 'more').at(-1)?.key
+    : null
+
+  const interviewSection = (
+    <section aria-labelledby="group-interview">
+      <h2 id="group-interview" className="mb-3 text-2xl font-bold text-slate-900">{interview?.title}</h2>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+        <button
+          type="button"
+          onClick={() => navigate('/interview')}
+          className="edu-card border-2 p-4 text-right transition-all duration-200 hover:-translate-y-1 hover:border-rose-300 hover:shadow-xl sm:p-5"
+        >
+          <div className="flex items-center gap-4">
+            <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl bg-rose-50 text-3xl text-rose-600">💬</div>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-xl font-bold text-slate-950"><T id="subject.interview.card" /></h3>
+              <p className="mt-1 text-base text-slate-700"><T id="subject.interview.text" /></p>
+            </div>
+          </div>
+        </button>
+      </div>
+    </section>
+  )
+
   return (
     <div className="page-shell">
       <section className="page-hero">
@@ -137,7 +166,8 @@ export default function SubjectSelectPage() {
       </section>
 
       {groupedTracks.map(group => (
-        <section key={group.key} aria-labelledby={`group-${group.key}`}>
+        <Fragment key={group.key}>
+        <section aria-labelledby={`group-${group.key}`}>
           <h2 id={`group-${group.key}`} className="mb-3 text-2xl font-bold text-slate-900"><T id={`subject.group.${group.key}`} /></h2>
           <div className="space-y-4">
             {group.sections.map(section => (
@@ -150,6 +180,8 @@ export default function SubjectSelectPage() {
             ))}
           </div>
         </section>
+        {group.key === interviewAfter && interviewSection}
+        </Fragment>
       ))}
 
       <div className="flex justify-center">

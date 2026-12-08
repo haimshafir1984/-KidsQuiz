@@ -1622,6 +1622,31 @@ describe('טקסטים באתר', () => {
   })
 })
 
+describe('שאלון הריאיון', () => {
+  const edited = { visible: true, title: 'לפני הריאיון', note: 'בהצלחה', sections: [{ title: 'חלק', questions: ['שאלה?', '  '] }] }
+
+  test('רק מנהל עורך, תלמידה קוראת, ואפשר להחזיר למקור', async () => {
+    const guest = client()
+    assert.equal((await guest.call('GET', '/api/interview')).status, 401)
+    assert.equal((await guest.call('PUT', '/api/admin/interview', edited)).status, 401)
+
+    const pupil = client()
+    assert.equal((await pupil.call('POST', '/api/auth/register', student({ email: 'interview@example.com' }))).status, 200)
+    assert.equal((await pupil.call('PUT', '/api/admin/interview', edited)).status, 403)
+    const original = (await pupil.call('GET', '/api/interview')).body.content
+    assert.ok(original.sections.length > 1)
+
+    const admin = client()
+    await admin.call('POST', '/api/auth/login', { identifier: 'admin@example.com', password: 'admin-pass-123' })
+    assert.equal((await admin.call('PUT', '/api/admin/interview', { ...edited, sections: [] })).status, 400)
+    assert.equal((await admin.call('PUT', '/api/admin/interview', edited)).status, 200)
+    assert.deepEqual((await pupil.call('GET', '/api/interview')).body.content.sections, [{ title: 'חלק', questions: ['שאלה?'] }])
+
+    assert.equal((await admin.call('DELETE', '/api/admin/interview')).status, 200)
+    assert.deepEqual((await pupil.call('GET', '/api/interview')).body.content, original)
+  })
+})
+
 describe('הגבלת ניסיונות', () => {
   test('אחרי כמה ניסיונות כניסה שגויים מתקבלת חסימה זמנית', async () => {
     const limited = await buildApp({ pool, authRateLimitMax: 3 })

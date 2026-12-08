@@ -3,6 +3,7 @@ Allow: /
 Disallow: /admin
 Disallow: /quiz
 Disallow: /summary
+Disallow: /interview
 Disallow: /exam-intro
 Disallow: /profile
 Disallow: /mode
