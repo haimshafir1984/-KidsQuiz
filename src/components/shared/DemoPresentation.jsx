@@ -13,44 +13,42 @@ import {
 } from 'lucide-react'
 import { useApp } from '../../context/AppContext'
 import DemoTryout from './DemoTryout'
+import T from './T'
+import { useT } from '../../context/TextsContext'
 
 const SLIDES = [
   {
     id: 'intro',
-    eyebrow: 'סקירה מהירה',
-    title: 'כך נראית חוויית הלמידה במערכת',
-    description:
-      'בכמה צעדים קצרים אפשר להבין איך נכנסים למערכת, עונים על שאלות ועוקבים אחר ההתקדמות לאורך כל הדרך.',
+    eyebrow: 'demo.intro.eyebrow',
+    title: 'demo.intro.title',
+    description: 'demo.intro.description',
     tone: 'from-slate-700 via-blue-700 to-sky-700',
     icon: Sparkles,
     render: IntroSlide,
   },
   {
     id: 'question-multiple',
-    eyebrow: 'שאלה לדוגמה',
-    title: 'שאלה אמריקאית עם משוב מידי',
-    description:
-      'המסך נשאר ממוקד בשאלה, עם התקדמות ברורה ותשובות גדולות שקל לבחור. פשוט, נעים ומעודד להמשיך.',
+    eyebrow: 'demo.multiple.eyebrow',
+    title: 'demo.multiple.title',
+    description: 'demo.multiple.description',
     tone: 'from-slate-700 via-blue-700 to-teal-700',
     icon: Target,
     render: MultipleChoiceSlide,
   },
   {
     id: 'question-open',
-    eyebrow: 'עוד סוג שאלה',
-    title: 'גם שאלות פתוחות והשלמות משפטים',
-    description:
-      'אפשר לשלב כמה סוגי שאלות בצורה פשוטה. השאלה נשארת במרכז והחוויה נשארת ברורה.',
+    eyebrow: 'demo.open.eyebrow',
+    title: 'demo.open.title',
+    description: 'demo.open.description',
     tone: 'from-slate-700 via-indigo-700 to-blue-700',
     icon: BookOpenCheck,
     render: OpenQuestionSlide,
   },
   {
     id: 'profile',
-    eyebrow: 'אזור אישי',
-    title: 'תוצאות, שמירות והתקדמות במקום אחד',
-    description:
-      'האזור האישי מרכז ציונים, ממוצע, שמירות פעילות וחזרה מהירה בדיוק לנקודה האחרונה.',
+    eyebrow: 'demo.profile.eyebrow',
+    title: 'demo.profile.title',
+    description: 'demo.profile.description',
     tone: 'from-slate-800 via-slate-700 to-blue-800',
     icon: LayoutDashboard,
     render: ProfileSlide,
@@ -63,8 +61,8 @@ function IntroSlide() {
   return (
     <div className="demo-device demo-device--soft">
       <div className="demo-strip">
-        <span className="demo-pill demo-pill--blue">למידה לפי מסלול</span>
-        <span className="demo-pill demo-pill--mint">שמירת התקדמות</span>
+        <span className="demo-pill demo-pill--blue"><T id="demo.intro.pill1" /></span>
+        <span className="demo-pill demo-pill--mint"><T id="demo.intro.pill2" /></span>
       </div>
 
       <div className="demo-kpi-grid">
@@ -73,36 +71,36 @@ function IntroSlide() {
             <Target className="h-4 w-4" />
           </div>
           <strong>{contentStats?.questions ?? '—'}</strong>
-          <span>שאלות פעילות</span>
+          <span><T id="demo.intro.questions" /></span>
         </article>
         <article className="demo-kpi">
           <div className="demo-kpi__icon demo-kpi__icon--violet">
             <BarChart3 className="h-4 w-4" />
           </div>
           <strong>{contentStats?.topics ?? '—'}</strong>
-          <span>נושאים</span>
+          <span><T id="demo.intro.topics" /></span>
         </article>
         <article className="demo-kpi">
           <div className="demo-kpi__icon demo-kpi__icon--amber">
             <Trophy className="h-4 w-4" />
           </div>
           <strong>5</strong>
-          <span>סוגי שאלות</span>
+          <span><T id="demo.intro.types" /></span>
         </article>
       </div>
 
       <div className="demo-feature-list">
         <div className="demo-feature-row">
           <span className="demo-feature-dot demo-feature-dot--blue" />
-          תרגול לפי כיתה, נושא, רמה וסוג פעילות
+          <T id="demo.intro.row1" />
         </div>
         <div className="demo-feature-row">
           <span className="demo-feature-dot demo-feature-dot--mint" />
-          שמירה באמצע וחזרה לאותו מקום
+          <T id="demo.intro.row2" />
         </div>
         <div className="demo-feature-row">
           <span className="demo-feature-dot demo-feature-dot--amber" />
-          אזור אישי עם תוצאות והתקדמות
+          <T id="demo.intro.row3" />
         </div>
       </div>
     </div>
@@ -113,8 +111,8 @@ function MultipleChoiceSlide() {
   return (
     <div className="demo-device">
       <div className="demo-question-top">
-        <span className="demo-pill demo-pill--blue">תרגול פעיל | אינטליגנציה יהודית</span>
-        <span className="demo-pill demo-pill--muted">שאלה 7 מתוך 12</span>
+        <span className="demo-pill demo-pill--blue"><T id="demo.multiple.pill" /></span>
+        <span className="demo-pill demo-pill--muted"><T id="demo.multiple.number" /></span>
       </div>
 
       <div className="demo-progress">
@@ -122,32 +120,32 @@ function MultipleChoiceSlide() {
       </div>
 
       <div className="demo-question-card">
-        <div className="demo-question-card__eyebrow">מי חיבר את הספרים האלה</div>
-        <h3>היד החזקה?</h3>
+        <div className="demo-question-card__eyebrow"><T id="demo.multiple.group" /></div>
+        <h3><T id="demo.multiple.question" /></h3>
       </div>
 
       <div className="demo-answer-grid">
         <div className="demo-answer demo-answer--active">
           <span>א</span>
-          הרמב"ם
+          <T id="demo.multiple.answer1" />
         </div>
         <div className="demo-answer">
           <span>ב</span>
-          רבי יהודה הלוי
+          <T id="demo.multiple.answer2" />
         </div>
         <div className="demo-answer">
           <span>ג</span>
-          הרב קוק
+          <T id="demo.multiple.answer3" />
         </div>
         <div className="demo-answer">
           <span>ד</span>
-          רבי יוסף קארו
+          <T id="demo.multiple.answer4" />
         </div>
       </div>
 
       <div className="demo-feedback">
         <CheckCircle2 className="h-4 w-4" />
-        תשובה נכונה. ההסבר מוצג מיד והלומד ממשיך בביטחון לשאלה הבאה.
+        <T id="demo.multiple.feedback" />
       </div>
     </div>
   )
@@ -157,8 +155,8 @@ function OpenQuestionSlide() {
   return (
     <div className="demo-device">
       <div className="demo-question-top">
-        <span className="demo-pill demo-pill--rose">תרגול פתוח | לשון</span>
-        <span className="demo-pill demo-pill--muted">שאלה 3 מתוך 9</span>
+        <span className="demo-pill demo-pill--rose"><T id="demo.open.pill" /></span>
+        <span className="demo-pill demo-pill--muted"><T id="demo.open.number" /></span>
       </div>
 
       <div className="demo-progress">
@@ -166,18 +164,18 @@ function OpenQuestionSlide() {
       </div>
 
       <div className="demo-question-card">
-        <div className="demo-question-card__eyebrow">השלמת משפטים</div>
-        <h3>השלימו את המשפט: "אין אדם נוקף אצבעו מלמטה אלא אם כן _______ _______ ________"</h3>
+        <div className="demo-question-card__eyebrow"><T id="demo.open.group" /></div>
+        <h3><T id="demo.open.question" /></h3>
       </div>
 
       <div className="demo-open-box">
-        <div className="demo-open-box__label">תשובת התלמיד</div>
-        <div className="demo-open-box__value">מכריזין עליו מלמעלה</div>
+        <div className="demo-open-box__label"><T id="demo.open.label" /></div>
+        <div className="demo-open-box__value"><T id="demo.open.value" /></div>
       </div>
 
       <div className="demo-feedback demo-feedback--soft">
         <BookOpenCheck className="h-4 w-4" />
-        גם בשאלות פתוחות נשמרת אותה חוויה נקייה, עם מקום ברור לכתיבה ולמשוב.
+        <T id="demo.open.feedback" />
       </div>
     </div>
   )
@@ -188,9 +186,9 @@ function ProfileSlide() {
     <div className="demo-device">
       <div className="demo-profile-head">
         <div>
-          <div className="demo-question-card__eyebrow">אזור אישי</div>
-          <h3 className="demo-profile-title">נועה לוי</h3>
-          <p className="demo-profile-subtitle">כיתה ח׳ | עבודה מחוברת</p>
+          <div className="demo-question-card__eyebrow"><T id="demo.profile.eyebrow" /></div>
+          <h3 className="demo-profile-title"><T id="demo.profile.name" /></h3>
+          <p className="demo-profile-subtitle"><T id="demo.profile.meta" /></p>
         </div>
         <div className="demo-avatar">נ</div>
       </div>
@@ -201,38 +199,38 @@ function ProfileSlide() {
             <BarChart3 className="h-4 w-4" />
           </div>
           <strong>89%</strong>
-          <span>ממוצע</span>
+          <span><T id="demo.profile.average" /></span>
         </article>
         <article className="demo-kpi">
           <div className="demo-kpi__icon demo-kpi__icon--mint">
             <BookOpenCheck className="h-4 w-4" />
           </div>
           <strong>18</strong>
-          <span>פעילויות</span>
+          <span><T id="demo.profile.activities" /></span>
         </article>
         <article className="demo-kpi">
           <div className="demo-kpi__icon demo-kpi__icon--amber">
             <Clock3 className="h-4 w-4" />
           </div>
           <strong>2</strong>
-          <span>שמירות</span>
+          <span><T id="demo.profile.saves" /></span>
         </article>
       </div>
 
       <div className="demo-history-card">
         <div className="demo-history-row">
           <div>
-            <strong>השלמת סדרות</strong>
-            <span>נענו 7 מתוך 12</span>
+            <strong><T id="demo.profile.row1" /></strong>
+            <span><T id="demo.profile.row1text" /></span>
           </div>
-          <button>המשך</button>
+          <button><T id="demo.profile.continue" /></button>
         </div>
         <div className="demo-history-row">
           <div>
-            <strong>אוצר מילים</strong>
-            <span>מבחן אחרון: 92%</span>
+            <strong><T id="demo.profile.row2" /></strong>
+            <span><T id="demo.profile.row2text" /></span>
           </div>
-          <button>צפייה</button>
+          <button><T id="demo.profile.view" /></button>
         </div>
       </div>
     </div>
@@ -240,6 +238,7 @@ function ProfileSlide() {
 }
 
 export default function DemoPresentation() {
+  const t = useT()
   const [activeIndex, setActiveIndex] = useState(0)
   const [isTryModalOpen, setIsTryModalOpen] = useState(false)
   const { demoQuestions } = useApp()
@@ -264,9 +263,9 @@ export default function DemoPresentation() {
             <ActiveIcon className="h-6 w-6" />
           </div>
           <div>
-            <div className="demo-presentation__eyebrow">{activeSlide.eyebrow}</div>
-            <h2>{activeSlide.title}</h2>
-            <p>{activeSlide.description}</p>
+            <div className="demo-presentation__eyebrow"><T id={activeSlide.eyebrow} /></div>
+            <h2><T id={activeSlide.title} /></h2>
+            <p><T id={activeSlide.description} /></p>
           </div>
         </div>
 
@@ -276,7 +275,7 @@ export default function DemoPresentation() {
 
         <div className="demo-presentation__footer">
           <div className="demo-presentation__nav">
-            <button type="button" onClick={goToPrevious} className="demo-nav-btn" aria-label="קודם">
+            <button type="button" onClick={goToPrevious} className="demo-nav-btn" aria-label={t('demo.nav.previous')}>
               <ArrowRight className="h-4 w-4" />
             </button>
 
@@ -287,23 +286,23 @@ export default function DemoPresentation() {
                   type="button"
                   onClick={() => setActiveIndex(index)}
                   className={`demo-dot ${index === activeIndex ? 'demo-dot--active' : ''}`}
-                  aria-label={`מעבר לשקופית ${index + 1}`}
+                  aria-label={t('demo.nav.slide', { number: index + 1 })}
                 />
               ))}
             </div>
 
-            <button type="button" onClick={goToNext} className="demo-nav-btn" aria-label="הבא">
+            <button type="button" onClick={goToNext} className="demo-nav-btn" aria-label={t('demo.nav.next')}>
               <ArrowLeft className="h-4 w-4" />
             </button>
           </div>
 
           <div className="demo-presentation__actions">
             <span className="demo-presentation__caption">
-              שקופית {activeIndex + 1} מתוך {SLIDES.length}
+              <T id="demo.nav.caption" values={{ number: activeIndex + 1, total: SLIDES.length }} />
             </span>
             {demoQuestions.length > 0 && (
               <button type="button" className="demo-presentation__cta" onClick={() => setIsTryModalOpen(true)}>
-                רוצה להתנסות
+                <T id="demo.nav.try" />
               </button>
             )}
           </div>

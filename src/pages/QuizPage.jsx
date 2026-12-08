@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, Home } from 'lucide-react'
 import { useApp } from '../context/AppContext'
+import T from '../components/shared/T'
+import { useT } from '../context/TextsContext'
 import { GENERAL_EXAM_SUBJECT } from '../data/learningTracks'
 import { displayTitle } from '../utils/topicDisplay'
 import {
@@ -14,7 +16,7 @@ import {
 import ConfirmDialog from '../components/shared/ConfirmDialog'
 import QuestionText from '../components/shared/QuestionText'
 import { isolateLtr } from '../utils/questionText'
-import { feedbackPhrase } from '../utils/feedback'
+import { feedbackPhrase, phraseKey } from '../utils/feedback'
 import { isSoundEnabled, playFeedbackSound, setSoundEnabled } from '../utils/sounds'
 
 const GENERAL_EXAM_PERSIST_DEBOUNCE_MS = 800
@@ -67,6 +69,7 @@ function MultipleChoice({
   correctAnswer = null,
   reviewMode = false,
 }) {
+  const t = useT()
   const hasOptionImages = Array.isArray(optionImages) && optionImages.length > 0
 
   return (
@@ -81,14 +84,14 @@ function MultipleChoice({
           state = isSelected ? 'sel' : ''
         } else if (answered && isSelected && isCorrect) {
           state = 'ok'
-          tag = { text: '✔ תשובה נכונה', cls: 'bg-emerald-200 text-emerald-800' }
+          tag = { text: <T id="quiz.tag.correct" />, cls: 'bg-emerald-200 text-emerald-800' }
         } else if (answered && isSelected && !isCorrect) {
           state = 'bad'
-          tag = { text: '✖ הבחירה שלך', cls: 'bg-rose-200 text-rose-800' }
+          tag = { text: <T id="quiz.tag.yours" />, cls: 'bg-rose-200 text-rose-800' }
         } else if (answered && correctAnswer && option === correctAnswer) {
           // בתשובה שגויה מסמנים בירוק גם את התשובה הנכונה
           state = 'ok'
-          tag = { text: '✔ תשובה נכונה', cls: 'bg-emerald-200 text-emerald-800' }
+          tag = { text: <T id="quiz.tag.correct" />, cls: 'bg-emerald-200 text-emerald-800' }
         } else if (answered) {
           state = 'dim'
         }
@@ -125,7 +128,7 @@ function MultipleChoice({
               </div>
               {optionImages[index] && (
                 <div className="mt-3 rounded-2xl border border-slate-100 bg-slate-50 p-2">
-                  <VisualImage src={optionImages[index]} alt={`אפשרות ${option}`} className="max-h-44" />
+                  <VisualImage src={optionImages[index]} alt={t('quiz.option.alt', { option })} className="max-h-44" />
                 </div>
               )}
             </button>
@@ -153,6 +156,7 @@ function MultipleChoice({
 }
 
 function OpenText({ onAnswer, answered, reviewMode = false, value = '', onChangeText }) {
+  const t = useT()
   const [text, setText] = useState(value)
 
   useEffect(() => {
@@ -171,7 +175,7 @@ function OpenText({ onAnswer, answered, reviewMode = false, value = '', onChange
         type="text"
         value={value}
         onChange={event => onChangeText(event.target.value)}
-        placeholder="כתבו את תשובתכם כאן"
+        placeholder={t('quiz.open.placeholder')}
         className="study-input"
       />
     )
@@ -183,14 +187,14 @@ function OpenText({ onAnswer, answered, reviewMode = false, value = '', onChange
         type="text"
         value={text}
         onChange={event => setText(event.target.value)}
-        placeholder="כתבו את תשובתכם כאן"
+        placeholder={t('quiz.open.placeholder')}
         className="study-input"
         disabled={answered}
         autoFocus
       />
       {!answered && (
         <button type="submit" className="btn-primary self-start">
-          שליחת תשובה
+          <T id="quiz.submit" />
         </button>
       )}
     </form>
@@ -210,7 +214,7 @@ function ListAnswer({ question, onAnswer, answered }) {
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3">
       <p className="text-base font-semibold text-slate-700">
-        כותבים לפחות {needed} פריטים. אפשר שורה לכל פריט, או להפריד בפסיקים.
+        <T id="quiz.list.hint" values={{ needed }} />
       </p>
       <textarea
         value={text}
@@ -223,7 +227,7 @@ function ListAnswer({ question, onAnswer, answered }) {
       />
       {!answered && (
         <button type="submit" className="btn-primary w-full py-3.5 text-lg sm:w-auto sm:self-start">
-          שליחת תשובה
+          <T id="quiz.submit" />
         </button>
       )}
     </form>
@@ -236,19 +240,19 @@ function SelfCheck({ question, onAnswer, answered }) {
   return (
     <div className="space-y-4">
       <p className="text-base font-semibold text-slate-700">
-        חושבים על התשובה (או אומרים אותה בקול), ואז מציגים אותה ובודקים את עצמנו.
+        <T id="quiz.self.hint" />
       </p>
 
       {!revealed && !answered && (
         <button type="button" onClick={() => setRevealed(true)} className="btn-primary w-full py-3.5 text-lg sm:w-auto">
-          הצגת התשובה
+          <T id="quiz.self.reveal" />
         </button>
       )}
 
       {(revealed || answered) && (
         <>
           <div className="whitespace-pre-line rounded-2xl border-2 border-blue-200 bg-blue-50 p-4 text-right text-lg leading-8 text-slate-900">
-            <div className="mb-1 text-base font-bold text-blue-700">התשובה:</div>
+            <div className="mb-1 text-base font-bold text-blue-700"><T id="quiz.self.answer" /></div>
             {isolateLtr(question.correct_answer[0])}
           </div>
 
@@ -259,14 +263,14 @@ function SelfCheck({ question, onAnswer, answered }) {
                 onClick={() => onAnswer(SELF_CHECK_KNOWN)}
                 className="rounded-2xl border-2 border-emerald-300 bg-emerald-50 px-4 py-4 text-lg font-bold text-emerald-800 transition hover:bg-emerald-100"
               >
-                ✔ ידעתי
+                <T id="quiz.self.known" />
               </button>
               <button
                 type="button"
                 onClick={() => onAnswer(SELF_CHECK_UNKNOWN)}
                 className="rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 py-4 text-lg font-bold text-amber-800 transition hover:bg-amber-100"
               >
-                לא ידעתי, אחזור על זה
+                <T id="quiz.self.unknown" />
               </button>
             </div>
           )}
@@ -281,10 +285,10 @@ function ConfirmAnswerBar({ hasChoice, onConfirm, progressText }) {
   return (
     <div className="study-actions">
       <span className="text-base font-bold text-slate-600">
-        {hasChoice ? 'אפשר עוד לשנות' : progressText}
+        {hasChoice ? <T id="quiz.change" /> : progressText}
       </span>
       <button type="button" onClick={onConfirm} disabled={!hasChoice} className="btn-primary px-8 py-3.5 text-lg disabled:cursor-not-allowed disabled:opacity-40">
-        בדיקת התשובה
+        <T id="quiz.check" />
       </button>
     </div>
   )
@@ -292,9 +296,11 @@ function ConfirmAnswerBar({ hasChoice, onConfirm, progressText }) {
 
 // משוב אחרי תשובה: הערה בתוך הדף, ופס פעולה דביק בתחתית עם כפתור "לשאלה הבאה"
 function FeedbackMessage({ isCorrect, correctAnswer, explanation, isLastQuestion, onNext, questionType, progressText, phraseIndex }) {
+  const t = useT()
   const isSelfCheck = questionType === 'self_check'
   const motionClass = isCorrect ? 'animate-pop' : 'animate-shake'
-  const headline = feedbackPhrase({ isCorrect, isSelfCheck, index: phraseIndex })
+  const phrase = phraseKey(feedbackPhrase({ isCorrect, isSelfCheck, index: phraseIndex }))
+  const headline = t(`quiz.phrase.${phrase}`)
 
   return (
     <>
@@ -309,19 +315,19 @@ function FeedbackMessage({ isCorrect, correctAnswer, explanation, isLastQuestion
         </div>
         {!isCorrect && !isSelfCheck && (
           <div className="mt-1 text-lg text-slate-800">
-            התשובה הנכונה: <b>{correctAnswer}</b>
+            <T id="quiz.feedback.correct" /> <b>{correctAnswer}</b>
           </div>
         )}
         {explanation && (
           <div className="study-note">
-            <b>הסבר:</b> {explanation}
+            <b><T id="quiz.feedback.explain" /></b> {explanation}
           </div>
         )}
       </div>
       <div className="study-actions">
         <span className="text-base font-bold text-slate-600">{progressText}</span>
         <button onClick={onNext} className="btn-primary px-8 py-3.5 text-lg">
-          {isLastQuestion ? 'לסיכום' : 'לשאלה הבאה'}
+          <T id={isLastQuestion ? 'quiz.feedback.toSummary' : 'quiz.feedback.next'} />
         </button>
       </div>
     </>
@@ -329,6 +335,7 @@ function FeedbackMessage({ isCorrect, correctAnswer, explanation, isLastQuestion
 }
 
 export default function QuizPage() {
+  const t = useT()
   const {
     quizQuestions,
     finishQuiz,
@@ -628,7 +635,7 @@ export default function QuizPage() {
                   : 'bg-amber-50 text-amber-700'
               }`}
             >
-              זמן נותר: {formatTime(secondsLeft || 0)}
+              <T id="quiz.time" values={{ time: formatTime(secondsLeft || 0) }} />
             </span>
           )}
           {!isGeneralExam && (
@@ -637,14 +644,14 @@ export default function QuizPage() {
               onClick={toggleSound}
               aria-pressed={soundOn}
               className="btn-muted px-3 py-2 text-base"
-              title={soundOn ? 'כיבוי צלילים' : 'הפעלת צלילים'}
+              title={soundOn ? t('quiz.sound.turnOff') : t('quiz.sound.turnOn')}
             >
-              {soundOn ? '🔊 צליל פעיל' : '🔇 צליל כבוי'}
+              <T id={soundOn ? 'quiz.sound.on' : 'quiz.sound.off'} />
             </button>
           )}
-          <button onClick={handleSaveAndExit} className="btn-secondary px-3 py-2 text-base" title="ההתקדמות נשמרת">
+          <button onClick={handleSaveAndExit} className="btn-secondary px-3 py-2 text-base" title={t('quiz.saved.title')}>
             <Home className="h-5 w-5" aria-hidden="true" />
-            חזרה לנושאים
+            <T id="quiz.back" />
           </button>
         </div>
       </header>
@@ -653,7 +660,7 @@ export default function QuizPage() {
           <div
             className="flex w-full flex-wrap justify-center gap-1.5"
             role="img"
-            aria-label={`שאלה ${currentIdx + 1} מתוך ${quizQuestions.length}`}
+            aria-label={t('quiz.number', { current: currentIdx + 1, total: quizQuestions.length })}
           >
             {quizQuestions.map((item, index) => (
               <i
@@ -675,12 +682,12 @@ export default function QuizPage() {
       <section className="study-page">
         <div className="study-qnum">
           {isGeneralExam
-            ? `שאלות ${currentIdx + 1}-${Math.min(currentIdx + pageSize, quizQuestions.length)} מתוך ${quizQuestions.length} (עמוד ${Math.floor(currentIdx / pageSize) + 1} מתוך ${Math.ceil(quizQuestions.length / pageSize)})`
-            : `שאלה ${currentIdx + 1} מתוך ${quizQuestions.length}`}
+            ? <T id="quiz.exam.range" values={{ from: currentIdx + 1, to: Math.min(currentIdx + pageSize, quizQuestions.length), total: quizQuestions.length, page: Math.floor(currentIdx / pageSize) + 1, pages: Math.ceil(quizQuestions.length / pageSize) }} />
+            : <T id="quiz.number" values={{ current: currentIdx + 1, total: quizQuestions.length }} />}
         </div>
         {isGeneralExam && (
           <p className="mt-2 text-base leading-7 text-slate-700">
-            בכל עמוד 5 שאלות. אין משוב במהלך המבחן, ובסיום יופיע ציון מלא עם פירוט התשובות.
+            <T id="quiz.exam.note" />
           </p>
         )}
         {!isGeneralExam && question?.groupTitle && (
@@ -702,11 +709,11 @@ export default function QuizPage() {
               return (
                 <article key={pageQuestion.id} className="border-t-2 border-blue-100 pt-5">
                   <div className="mb-2 flex items-center gap-2">
-                    <span className="text-base font-extrabold text-violet-700">שאלה {currentIdx + index + 1}</span>
+                    <span className="text-base font-extrabold text-violet-700"><T id="quiz.exam.question" values={{ number: currentIdx + index + 1 }} /></span>
                     {isAnswered && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        נענתה
+                        <T id="quiz.exam.answered" />
                       </span>
                     )}
                   </div>
@@ -751,17 +758,17 @@ export default function QuizPage() {
             <div className="study-actions">
               <div className="text-sm font-semibold text-slate-600">
                 {isLastPage ? (
-                  `נענו ${answeredExamCount} מתוך ${quizQuestions.length} שאלות.`
+                  <T id="quiz.exam.count" values={{ done: answeredExamCount, total: quizQuestions.length }} />
                 ) : (
                   <>
                     {/* בטלפון נוסח קצר: הנוסח הארוך הגביה את הפס הדביק והסתיר חלק מהשאלות */}
-                    <span className="sm:hidden">אפשר לדלג ולחזור.</span>
-                    <span className="hidden sm:inline">ניתן להשאיר שאלה ריקה ולחזור אליה בהמשך המבחן, כל עוד לא סיימתם.</span>
+                    <span className="sm:hidden"><T id="quiz.exam.skipShort" /></span>
+                    <span className="hidden sm:inline"><T id="quiz.exam.skipLong" /></span>
                   </>
                 )}
               </div>
               <button onClick={handleNextExamPage} className="btn-primary whitespace-nowrap px-6 py-3.5 text-lg sm:px-8">
-                {isLastPage ? 'סיום מבחן' : 'לעמוד הבא'}
+                <T id={isLastPage ? 'quiz.exam.finish' : 'quiz.exam.nextPage'} />
               </button>
             </div>
           </div>
@@ -796,7 +803,7 @@ export default function QuizPage() {
               <ConfirmAnswerBar
                 hasChoice={pendingChoice !== null}
                 onConfirm={() => handleAnswer(pendingChoice)}
-                progressText={`${currentIdx + 1} מתוך ${quizQuestions.length}`}
+                progressText={t('quiz.progress', { current: currentIdx + 1, total: quizQuestions.length })}
               />
             )}
 
@@ -809,7 +816,7 @@ export default function QuizPage() {
                 isLastQuestion={isLastQuestion}
                 onNext={handleNext}
                 questionType={question.type}
-                progressText={`${currentIdx + 1} מתוך ${quizQuestions.length}`}
+                progressText={t('quiz.progress', { current: currentIdx + 1, total: quizQuestions.length })}
               />
             )}
           </div>
@@ -818,10 +825,10 @@ export default function QuizPage() {
 
       <ConfirmDialog
         open={showFinishConfirm}
-        title="לסיים את המבחן?"
-        message={`נותרו ${unansweredExamCount} שאלות ללא מענה. אפשר לחזור ולהשלים אותן, או לסיים את המבחן כפי שהוא.`}
-        confirmLabel="סיום מבחן"
-        cancelLabel="חזרה למבחן"
+        title={t('quiz.confirm.title')}
+        message={t('quiz.confirm.text', { count: unansweredExamCount })}
+        confirmLabel={t('quiz.exam.finish')}
+        cancelLabel={t('quiz.confirm.cancel')}
         tone="primary"
         onConfirm={handleConfirmFinishExam}
         onCancel={() => setShowFinishConfirm(false)}

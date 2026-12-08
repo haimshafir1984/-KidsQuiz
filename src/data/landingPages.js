@@ -54,3 +54,24 @@ export const LANDING_PAGES = [
     sampleIds: ['tanakh-new-who-1', 'tanakh-new-who-5', 'tanakh-new-number-1', 'tanakh-new-animals-2', 'tanakh-new-where-6', 'tanakh-new-relation-4'],
   },
 ]
+
+// טקסטים משותפים לכל עמודי הנחיתה
+export const LANDING_COMMON = {
+  'landing.cta.register': 'יצירת חשבון חדש',
+  'landing.cta.continue': 'להמשך תרגול: הרשמה',
+  'landing.samples.title': 'שאלות לדוגמה',
+  'landing.samples.answer': 'הצגת התשובה',
+  'landing.more.title': 'עוד בהכנה לסמינר',
+  'landing.more.login': 'כניסה לחשבון',
+}
+
+// הטקסטים שהמנהל יכול לערוך. כותרת הדפדפן והתיאור לגוגל נשארים כאן בקוד, כי סורקים קוראים אותם בלי להריץ קוד
+export const LANDING_TEXTS = {
+  ...LANDING_COMMON,
+  ...Object.fromEntries(LANDING_PAGES.flatMap(page => [
+    [`landing.${page.slug}.heading`, page.heading],
+    ...page.intro.map((text, index) => [`landing.${page.slug}.intro${index + 1}`, text]),
+    [`landing.${page.slug}.topicsTitle`, page.topicsTitle],
+  ])),
+}
+

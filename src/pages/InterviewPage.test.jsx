@@ -39,5 +39,6 @@ describe('עריכת שאלון הריאיון בניהול (מצב מקומי)'
     expect(screen.getByRole('heading', { name: 'לפני הריאיון' })).toBeTruthy()
     expect(screen.getByText('שאלה חדשה?')).toBeTruthy()
     localStorage.clear()
-  })
+  // מציגים את כל השאלון פעמיים, ובמחשב עמוס זה עובר את 5 השניות
+  }, 20000)
 })

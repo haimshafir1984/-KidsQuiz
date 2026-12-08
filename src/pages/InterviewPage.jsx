@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
+import T from '../components/shared/T'
 import { useInterviewContent } from '../utils/useInterviewContent'
 
 // שאלון להכנה לריאיון (נערך בניהול). התשובות נשארות בזיכרון של העמוד בלבד:
@@ -28,7 +29,7 @@ export default function InterviewPage() {
       </section>
 
       <p role="note" className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-base font-semibold text-blue-900">
-        אפשר לכתוב כאן כדי להתאמן. מה שכותבים לא נשמר ולא נבדק, ונמחק ביציאה מהעמוד.
+        <T id="interview.note" />
       </p>
 
       {content.sections.map((section, sectionIndex) => (
@@ -56,7 +57,7 @@ export default function InterviewPage() {
       ))}
 
       <div className="flex justify-center">
-        <button type="button" onClick={() => navigate('/subject')} className="btn-secondary">חזרה לנושאים</button>
+        <button type="button" onClick={() => navigate('/subject')} className="btn-secondary"><T id="interview.back" /></button>
       </div>
     </div>
   )

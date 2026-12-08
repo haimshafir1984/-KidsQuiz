@@ -1,6 +1,6 @@
-// בונה את ה-HTML המלא של עמוד נחיתה. קובץ סטטי בלי JavaScript, כדי שגם סורקים שלא מריצים קוד
+// בונה את ה-HTML המלא של עמוד נחיתה. כל התוכן כתוב בקובץ (JavaScript רק מחליף טקסטים שנערכו), כדי שגם סורקים שלא מריצים קוד
 // (כולל חלק ממנועי ה-AI) יקראו את כל התוכן. בקובץ הזה ובשרשרת הייבוא שלו ייבוא יחסי חייב סיומת .js
-import { LANDING_PAGES } from '../data/landingPages.js'
+import { LANDING_COMMON, LANDING_PAGES } from '../data/landingPages.js'
 import { SITE_NAME, SITE_URL } from '../data/seo.js'
 
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }
@@ -16,12 +16,16 @@ const STYLE = `
   summary{cursor:pointer;color:#1d4ed8;font-weight:600}
 `
 
+// עוטף טקסט שאפשר לערוך בניהול: landing-texts.js מחליף אותו לפי המזהה
+const editable = (tag, id, text, attributes = '') => `<${tag}${attributes} data-text-id="${id}">${escapeHtml(text)}</${tag}>`
+const common = (tag, id, attributes) => editable(tag, id, LANDING_COMMON[id], attributes)
+
 function renderQuestion(question) {
   const options = question.options?.length
     ? `<ul>${question.options.map(option => `<li>${escapeHtml(option)}</li>`).join('')}</ul>`
     : ''
   const explanation = question.explanation ? `<p>${escapeHtml(question.explanation)}</p>` : ''
-  return `<div class="card"><h3>${escapeHtml(question.text)}</h3>${options}<details><summary>הצגת התשובה</summary><p>${escapeHtml(question.correct_answer[0])}</p>${explanation}</details></div>`
+  return `<div class="card"><h3>${escapeHtml(question.text)}</h3>${options}<details>${common('summary', 'landing.samples.answer')}<p>${escapeHtml(question.correct_answer[0])}</p>${explanation}</details></div>`
 }
 
 export function renderLandingPage(page, questions) {
@@ -62,20 +66,21 @@ export function renderLandingPage(page, questions) {
 <meta property="og:url" content="${url}" />
 <script type="application/ld+json">${jsonLd}</script>
 <style>${STYLE}</style>
+<script src="/landing-texts.js" defer></script>
 </head>
 <body>
 <main>
 <p><a href="/">${SITE_NAME} - נעמי פרבשטיין</a></p>
-<h1>${escapeHtml(page.heading)}</h1>
-${page.intro.map(text => `<p>${escapeHtml(text)}</p>`).join('\n')}
-<p><a class="cta" href="/auth?tab=register">יצירת חשבון חדש</a></p>
-<h2>${escapeHtml(page.topicsTitle)}</h2>
+${editable('h1', `landing.${page.slug}.heading`, page.heading)}
+${page.intro.map((text, index) => editable('p', `landing.${page.slug}.intro${index + 1}`, text)).join('\n')}
+<p>${common('a', 'landing.cta.register', ' class="cta" href="/auth?tab=register"')}</p>
+${editable('h2', `landing.${page.slug}.topicsTitle`, page.topicsTitle)}
 <ul>${page.topics.map(topic => `<li>${escapeHtml(topic)}</li>`).join('')}</ul>
-<h2>שאלות לדוגמה</h2>
+${common('h2', 'landing.samples.title')}
 ${samples.map(renderQuestion).join('\n')}
-<p><a class="cta" href="/auth?tab=register">להמשך תרגול: הרשמה</a></p>
-<h2>עוד בהכנה לסמינר</h2>
-<ul>${others.map(other => `<li><a href="/${other.slug}">${escapeHtml(other.linkLabel)}</a></li>`).join('')}<li><a href="/auth">כניסה לחשבון</a></li></ul>
+<p>${common('a', 'landing.cta.continue', ' class="cta" href="/auth?tab=register"')}</p>
+${common('h2', 'landing.more.title')}
+<ul>${others.map(other => `<li><a href="/${other.slug}">${escapeHtml(other.linkLabel)}</a></li>`).join('')}<li>${common('a', 'landing.more.login', ' href="/auth"')}</li></ul>
 </main>
 </body>
 </html>

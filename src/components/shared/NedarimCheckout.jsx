@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../utils/api'
 import { formatAgorot } from '../../utils/money'
+import { useT } from '../../context/TextsContext'
+import T from './T'
 
 export const NEDARIM_ORIGIN = 'https://www.matara.pro'
 const FRAME_URL = `${NEDARIM_ORIGIN}/nedarimplus/iframe/v3/?language=he`
@@ -17,6 +19,7 @@ export const installmentOptions = plan => {
 // תשלום באשראי בטופס של נדרים פלוס. פרטי הכרטיס מוקלדים אצלם בלבד.
 // הדפדפן לא קובע אם שולם: אחרי התשלום שואלים את השרת שלנו, שמקבל את האישור ישירות מנדרים
 export default function NedarimCheckout({ plans, onPaid }) {
+  const t = useT()
   const [planId, setPlanId] = useState(plans[0]?.id || '')
   const [installments, setInstallments] = useState(1)
   const [order, setOrder] = useState(null)
@@ -92,34 +95,34 @@ export default function NedarimCheckout({ plans, onPaid }) {
 
   return (
     <section className="edu-card" aria-labelledby="checkout-title">
-      <h2 id="checkout-title" className="text-2xl font-bold text-slate-950">תשלום בכרטיס אשראי</h2>
+      <h2 id="checkout-title" className="text-2xl font-bold text-slate-950"><T id="renew.pay.title" /></h2>
 
       {phase === 'choose' && (
         <form onSubmit={handleStart} className="mt-4 space-y-4">
           <fieldset className="space-y-3">
-            <legend className="mb-2 text-lg font-semibold text-slate-800">בחירת מסלול</legend>
+            <legend className="mb-2 text-lg font-semibold text-slate-800"><T id="renew.pay.choose" /></legend>
             {plans.map(item => (
               <label key={item.id} className={`flex cursor-pointer flex-wrap items-center justify-between gap-2 rounded-xl border-2 px-4 py-3 ${item.id === plan?.id ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white'}`}>
                 <span className="flex items-center gap-3">
                   <input type="radio" name="plan" checked={item.id === plan?.id} onChange={() => { setPlanId(item.id); setInstallments(1) }} className="h-5 w-5" />
                   <span className="text-lg font-bold text-slate-900">{item.name}</span>
                 </span>
-                <span className="text-base text-slate-700">{formatAgorot(item.priceAgorot)} ל-{item.durationDays} ימים</span>
+                <span className="text-base text-slate-700"><T id="renew.plan.price" values={{ price: formatAgorot(item.priceAgorot), days: item.durationDays }} /></span>
               </label>
             ))}
           </fieldset>
 
           {options.length > 1 && (
             <label className="block text-lg font-semibold text-slate-800">
-              מספר תשלומים
+              <T id="renew.pay.installments" />
               <select value={installments} onChange={event => setInstallments(Number(event.target.value))} className="input-field mt-1">
-                {options.map(count => <option key={count} value={count}>{count === 1 ? 'תשלום אחד' : `${count} תשלומים`}</option>)}
+                {options.map(count => <option key={count} value={count}>{count === 1 ? t('renew.pay.single') : t('renew.pay.many', { count })}</option>)}
               </select>
             </label>
           )}
 
           <button type="submit" disabled={busy} className="btn-primary w-full py-3.5 text-lg disabled:opacity-50 sm:w-auto">
-            {busy ? 'פותחים תשלום...' : 'המשך לתשלום'}
+            <T id={busy ? 'renew.pay.opening' : 'renew.pay.continue'} />
           </button>
           {error && <p role="alert" className="text-base font-semibold text-red-700">{error}</p>}
         </form>
@@ -129,21 +132,21 @@ export default function NedarimCheckout({ plans, onPaid }) {
         <div className="mt-4">
           <iframe
             ref={frameRef}
-            title="טופס תשלום של נדרים פלוס"
+            title={t('renew.pay.frame')}
             src={FRAME_URL}
             onLoad={sendPayment}
             scrolling="no"
             style={{ width: '100%', border: 'none', height }}
           />
-          <button type="button" onClick={() => { setOrder(null); setPhase('choose') }} className="btn-muted mt-2">חזרה לבחירת מסלול</button>
+          <button type="button" onClick={() => { setOrder(null); setPhase('choose') }} className="btn-muted mt-2"><T id="renew.pay.back" /></button>
         </div>
       )}
 
-      {phase === 'waiting' && <p role="status" className="mt-4 text-lg font-semibold text-slate-800">התשלום נשלח. מחכים לאישור, נא לא לסגור את המסך...</p>}
+      {phase === 'waiting' && <p role="status" className="mt-4 text-lg font-semibold text-slate-800"><T id="renew.pay.waiting" /></p>}
       {phase === 'pending' && (
-        <p role="status" className="mt-4 text-lg font-semibold text-amber-800">התשלום נשלח ועדיין ממתין לאישור. אין לשלם שוב. אם הגישה לא נפתחת, פנו למנהל המערכת.</p>
+        <p role="status" className="mt-4 text-lg font-semibold text-amber-800"><T id="renew.pay.pending" /></p>
       )}
-      {phase === 'done' && <p role="status" className="mt-4 text-lg font-semibold text-emerald-700">התשלום אושר, תודה! המנוי פעיל.</p>}
+      {phase === 'done' && <p role="status" className="mt-4 text-lg font-semibold text-emerald-700"><T id="renew.pay.done" /></p>}
     </section>
   )
 }

@@ -4,6 +4,9 @@ import { useApp } from '../context/AppContext'
 import { api } from '../utils/api'
 
 const ACTION_LABELS = {
+  create_admin: 'הוספת מנהל',
+  grant_admin: 'מתן הרשאת ניהול',
+  revoke_admin: 'הסרת הרשאת ניהול',
   create: 'יצירה',
   update: 'עדכון',
   delete: 'מחיקה',

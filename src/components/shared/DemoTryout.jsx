@@ -11,8 +11,11 @@ import {
   hasOptions,
 } from '../../utils/questionAnswers'
 import { useDialogA11y } from './useDialogA11y'
+import T from './T'
+import { useT } from '../../context/TextsContext'
 
 function TryQuestion({ question, number, value, checked, onChange, onCheck }) {
+  const t = useT()
   const isCorrect = checked ? evaluateQuestionAnswer(question, value) : false
   const isSelfCheck = question.type === 'self_check'
   const choice = hasOptions(question.type)
@@ -20,7 +23,7 @@ function TryQuestion({ question, number, value, checked, onChange, onCheck }) {
   return (
     <article className="demo-modal__question">
       <div className="demo-modal__question-head">
-        <span className="demo-modal__question-type">שאלה {number}</span>
+        <span className="demo-modal__question-type"><T id="demo.try.number" values={{ number }} /></span>
       </div>
       {question.groupTitle && <p className="text-base font-semibold text-slate-600">{question.groupTitle}</p>}
       <p className="demo-modal__question-text whitespace-pre-line">{question.text}</p>
@@ -49,8 +52,8 @@ function TryQuestion({ question, number, value, checked, onChange, onCheck }) {
           <textarea
             rows={3}
             className="demo-modal__input"
-            aria-label={`התשובה לשאלה ${number}`}
-            placeholder={`כתבו לפחות ${getListMinItems(question)}, כל אחד בשורה`}
+            aria-label={t('demo.try.answerLabel', { number })}
+            placeholder={t('demo.try.listPlaceholder', { count: getListMinItems(question) })}
             value={value}
             disabled={checked}
             onChange={event => onChange(event.target.value)}
@@ -59,8 +62,8 @@ function TryQuestion({ question, number, value, checked, onChange, onCheck }) {
           <input
             type="text"
             className="demo-modal__input"
-            aria-label={`התשובה לשאלה ${number}`}
-            placeholder="כתבו כאן את התשובה"
+            aria-label={t('demo.try.answerLabel', { number })}
+            placeholder={t('demo.try.placeholder')}
             value={value}
             disabled={checked}
             onChange={event => onChange(event.target.value)}
@@ -71,14 +74,14 @@ function TryQuestion({ question, number, value, checked, onChange, onCheck }) {
 
       {!checked && !isSelfCheck && (
         <button type="button" className="demo-modal__primary mt-3" disabled={!value.trim()} onClick={() => onCheck()}>
-          בדיקה
+          <T id="demo.try.check" />
         </button>
       )}
 
       {!checked && isSelfCheck && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="demo-modal__primary" onClick={() => onChange(SELF_CHECK_KNOWN, true)}>ידעתי, להציג את התשובה</button>
-          <button type="button" className="demo-modal__secondary" onClick={() => onChange(SELF_CHECK_UNKNOWN, true)}>להציג את התשובה</button>
+          <button type="button" className="demo-modal__primary" onClick={() => onChange(SELF_CHECK_KNOWN, true)}><T id="demo.try.known" /></button>
+          <button type="button" className="demo-modal__secondary" onClick={() => onChange(SELF_CHECK_UNKNOWN, true)}><T id="demo.try.reveal" /></button>
         </div>
       )}
 
@@ -88,8 +91,8 @@ function TryQuestion({ question, number, value, checked, onChange, onCheck }) {
           className={`demo-modal__feedback whitespace-pre-line ${isCorrect ? 'demo-modal__feedback--success' : 'demo-modal__feedback--neutral'}`}
         >
           {isSelfCheck
-            ? `התשובה: ${question.correct_answer[0]}`
-            : isCorrect ? 'נכון מאוד!' : `התשובה הנכונה: ${formatCorrectAnswer(question)}`}
+            ? t('demo.try.answer', { answer: question.correct_answer[0] })
+            : isCorrect ? t('demo.try.right') : t('demo.try.correct', { answer: formatCorrectAnswer(question) })}
           {question.explanation ? `\n${question.explanation}` : ''}
         </p>
       )}
@@ -99,6 +102,7 @@ function TryQuestion({ question, number, value, checked, onChange, onCheck }) {
 
 // חלון ההתנסות בעמוד הפתיחה: בוחרים נושא ותת-נושא ועונים על השאלות שנבחרו בניהול
 export default function DemoTryout({ questions, onClose }) {
+  const t = useT()
   const topics = useMemo(() => groupDemoQuestions(questions), [questions])
   const [topicIndex, setTopicIndex] = useState(0)
   const [subtopicIndex, setSubtopicIndex] = useState(0)
@@ -130,20 +134,20 @@ export default function DemoTryout({ questions, onClose }) {
       >
         <div className="demo-modal__header">
           <div>
-            <div className="demo-modal__eyebrow">התנסות קצרה</div>
-            <h3 id="demo-tryout-title" className="demo-modal__title">רוצים להרגיש את המערכת מבפנים?</h3>
-            <p className="demo-modal__subtitle">בוחרים נושא ותת-נושא, ועונים על כמה שאלות מתוך המערכת.</p>
+            <div className="demo-modal__eyebrow"><T id="demo.try.eyebrow" /></div>
+            <h3 id="demo-tryout-title" className="demo-modal__title"><T id="demo.try.title" /></h3>
+            <p className="demo-modal__subtitle"><T id="demo.try.subtitle" /></p>
           </div>
-          <button type="button" className="demo-modal__close" onClick={onClose} aria-label="סגירת חלון ההתנסות">
+          <button type="button" className="demo-modal__close" onClick={onClose} aria-label={t('demo.try.close')}>
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {!topic && <p className="text-base text-slate-700">אין כרגע שאלות להתנסות.</p>}
+        {!topic && <p className="text-base text-slate-700"><T id="demo.try.empty" /></p>}
 
         {topic && (
           <>
-            <div className="demo-modal__step">1. בוחרים נושא</div>
+            <div className="demo-modal__step"><T id="demo.try.step1" /></div>
             <div className="demo-modal__tabs">
               {topics.map((item, index) => (
                 <button
@@ -160,7 +164,7 @@ export default function DemoTryout({ questions, onClose }) {
 
             {(topic.subtopics.length > 1 || topic.subtopics[0].level) && (
               <>
-                <div className="demo-modal__step">2. בוחרים תת-נושא</div>
+                <div className="demo-modal__step"><T id="demo.try.step2" /></div>
                 <div className="demo-modal__tabs">
                   {topic.subtopics.map((item, index) => (
                     <button
@@ -170,7 +174,7 @@ export default function DemoTryout({ questions, onClose }) {
                       className={`demo-modal__tab ${item === subtopic ? 'demo-modal__tab--active' : ''}`}
                       onClick={() => setSubtopicIndex(index)}
                     >
-                      {displayLevel(item.questions[0]?.grade, topic.subject, item.level) || 'כללי'}
+                      {displayLevel(item.questions[0]?.grade, topic.subject, item.level) || t('demo.try.general')}
                     </button>
                   ))}
                 </div>
@@ -198,10 +202,10 @@ export default function DemoTryout({ questions, onClose }) {
 
         <div className="demo-modal__footer">
           <p className="demo-modal__result">
-            {answeredCount > 0 ? `עניתם נכון על ${correctCount} מתוך ${answeredCount}.` : ' '}
+            {answeredCount > 0 ? t('demo.try.score', { correct: correctCount, total: answeredCount }) : ' '}
           </p>
           <div className="demo-modal__actions">
-            <button type="button" className="demo-modal__secondary" onClick={onClose}>סגירה</button>
+            <button type="button" className="demo-modal__secondary" onClick={onClose}><T id="demo.try.closeButton" /></button>
           </div>
         </div>
       </div>

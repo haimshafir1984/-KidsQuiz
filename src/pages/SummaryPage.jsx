@@ -1,10 +1,12 @@
 import { useMemo } from 'react'
 import { ArrowLeft, RotateCcw, Star } from 'lucide-react'
-import { summaryFeedback } from '../utils/feedback'
+import { phraseKey, summaryFeedback } from '../utils/feedback'
 import { isolateLtr, splitPassage } from '../utils/questionText'
 import { formatCorrectAnswer, formatUserAnswer } from '../utils/questionAnswers'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
+import T from '../components/shared/T'
+import { useT } from '../context/TextsContext'
 import { displaySubject, displayTitle, primarySubject, topicTiles } from '../utils/topicDisplay'
 import { GENERAL_EXAM_SUBJECT, getActivityLabel, getGradeConfig } from '../data/learningTracks'
 
@@ -12,12 +14,13 @@ const CONFETTI_COLORS = ['bg-blue-500', 'bg-violet-500', 'bg-amber-400', 'bg-eme
 
 // טבעת ציון: הקשת מתמלאת לפי האחוז
 function ScoreRing({ percent, correct, total }) {
+  const t = useT()
   const radius = 70
   const length = 2 * Math.PI * radius
   const color = percent >= 80 ? 'stroke-emerald-500' : percent >= 60 ? 'stroke-blue-600' : 'stroke-amber-500'
 
   return (
-    <div className="relative mx-auto mt-4 h-48 w-48" role="img" aria-label={`${correct} מתוך ${total} תשובות נכונות, ${percent} אחוז`}>
+    <div className="relative mx-auto mt-4 h-48 w-48" role="img" aria-label={t('summary.ring.label', { correct, total, percent })}>
       <svg viewBox="0 0 160 160" className="h-full w-full -rotate-90" aria-hidden="true">
         <circle cx="80" cy="80" r={radius} fill="none" strokeWidth="12" className="stroke-slate-100" />
         {percent > 0 && (
@@ -26,15 +29,16 @@ function ScoreRing({ percent, correct, total }) {
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center" aria-hidden="true">
         <span className="font-study text-5xl font-bold text-slate-900">{percent}</span>
-        <span className="text-base font-bold text-slate-500">מתוך 100</span>
+        <span className="text-base font-bold text-slate-500"><T id="summary.ring.outOf" /></span>
       </div>
     </div>
   )
 }
 
 function Stars({ count }) {
+  const t = useT()
   return (
-    <div className="mt-2 flex items-end justify-center gap-2" role="img" aria-label={`${count} מתוך 3 כוכבים`}>
+    <div className="mt-2 flex items-end justify-center gap-2" role="img" aria-label={t('summary.stars', { count })}>
       {[0, 1, 2].map(index => (
         <Star
           key={index}
@@ -74,7 +78,7 @@ function AnswerSection({ title, tone, items }) {
       <div className="mb-5 text-right">
         <h2 className="text-2xl font-bold text-slate-950">{title}</h2>
         <p className="mt-2 text-sm leading-6 text-slate-600">
-          כאן אפשר לראות בדיוק איך עניתם ומה הייתה התשובה הנכונה בכל שאלה.
+          <T id="summary.answers.hint" />
         </p>
       </div>
 
@@ -90,7 +94,7 @@ function AnswerSection({ title, tone, items }) {
               <h3 className="whitespace-pre-line font-bold text-slate-900">{isolateLtr(splitPassage(result.question.text).question)}</h3>
               {splitPassage(result.question.text).passage && (
                 <details className="mt-2 text-sm text-slate-700">
-                  <summary className="cursor-pointer font-semibold">הצגת קטע הקריאה</summary>
+                  <summary className="cursor-pointer font-semibold"><T id="summary.answers.passage" /></summary>
                   <p className="mt-2 whitespace-pre-line leading-7">{splitPassage(result.question.text).passage}</p>
                 </details>
               )}
@@ -105,10 +109,10 @@ function AnswerSection({ title, tone, items }) {
               )}
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 <div className="rounded-xl bg-white px-3 py-2 text-sm text-slate-700 shadow-sm">
-                  <span className="font-semibold">התשובה שנבחרה:</span> {formatUserAnswer(result.question, result.userAnswer) || 'לא נענתה שאלה זו'}
+                  <span className="font-semibold"><T id="summary.answers.chosen" /></span> {formatUserAnswer(result.question, result.userAnswer) || <T id="summary.answers.empty" />}
                 </div>
                 <div className="rounded-xl bg-white px-3 py-2 text-sm text-emerald-700 shadow-sm">
-                  <span className="font-semibold">התשובה הנכונה:</span> {answer}
+                  <span className="font-semibold"><T id="summary.answers.correct" /></span> {answer}
                 </div>
               </div>
             </article>
@@ -120,6 +124,7 @@ function AnswerSection({ title, tone, items }) {
 }
 
 export default function SummaryPage() {
+  const t = useT()
   const {
     quizResults,
     selectedSubject,
@@ -176,7 +181,7 @@ export default function SummaryPage() {
   const shownSubject = primarySubject(selectedGrade, quizResults.subject, gradeTracks)
   const track = gradeTracks.find(item => item.subject === shownSubject)
   const tiles = topicTiles({ grade: selectedGrade, subject: shownSubject, tracks: gradeTracks, questions: placedQuestions || [] })
-  const levelUnit = track?.levelsKind === 'subtopic' ? 'תתי-נושאים' : 'רמות'
+  const levelUnit = t(track?.levelsKind === 'subtopic' ? 'summary.unit.subtopics' : 'summary.unit.levels')
   const sameTile = (tile, result) => result.subject === tile.subject && (result.level || null) === tile.level
   const currentTileIndex = tiles.findIndex(tile => sameTile(tile, quizResults))
   const isTileDone = (tile, index) => (index === currentTileIndex && !mistakesPractice)
@@ -250,29 +255,29 @@ export default function SummaryPage() {
   }
 
   const statCards = [
-    { label: 'תשובות נכונות', value: correct, tone: 'bg-emerald-50 text-emerald-800' },
-    { label: 'לחיזוק', value: incorrect, tone: 'bg-amber-50 text-amber-900' },
-    { label: 'ללא מענה', value: total - answered, tone: 'bg-slate-100 text-slate-700' },
-  ].filter(card => card.label !== 'ללא מענה' || card.value > 0)
+    { label: 'summary.stat.correct', value: correct, tone: 'bg-emerald-50 text-emerald-800' },
+    { label: 'summary.stat.practice', value: incorrect, tone: 'bg-amber-50 text-amber-900' },
+    { label: 'summary.stat.empty', value: total - answered, tone: 'bg-slate-100 text-slate-700' },
+  ].filter(card => card.label !== 'summary.stat.empty' || card.value > 0)
 
   return (
     <div className="page-shell">
       <section className="study-page text-center">
         {percent >= 80 && <Confetti />}
         <div className="study-qnum">
-          סיכום {mistakesPractice ? 'תרגול הטעויות' : getActivityLabel(quizResults.activityType)}
-          {quizResults.timedOut ? ' · הזמן הסתיים' : ''}
+          <T id="summary.heading" values={{ activity: mistakesPractice ? <T id="summary.heading.mistakes" /> : getActivityLabel(quizResults.activityType) }} />
+          {quizResults.timedOut && <> · <T id="summary.heading.timedOut" /></>}
         </div>
         {/* בציון נמוך לא מציגים כוכבים ריקים, כדי לא לרפות ידיים */}
         {feedback.stars > 0 && <Stars count={feedback.stars} />}
-        <h1 className="mt-2 font-study text-4xl font-bold text-slate-900">{feedback.title}</h1>
+        <h1 className="mt-2 font-study text-4xl font-bold text-slate-900">{t(`summary.phrase.${phraseKey(feedback.title)}`)}</h1>
         <ScoreRing percent={percent} correct={correct} total={total} />
-        <p className="mx-auto mt-4 max-w-xl text-lg leading-8 text-slate-700">{feedback.message}</p>
+        <p className="mx-auto mt-4 max-w-xl text-lg leading-8 text-slate-700">{t(`summary.phrase.${phraseKey(feedback.message)}`)}</p>
         <div className="mt-4 flex flex-wrap justify-center gap-3">
           {statCards.map(card => (
             <div key={card.label} className={`min-w-[7.5rem] rounded-2xl px-4 py-3 ${card.tone}`}>
               <div className="text-3xl font-bold">{card.value}</div>
-              <div className="text-sm font-semibold">{card.label}</div>
+              <div className="text-sm font-semibold"><T id={card.label} /></div>
             </div>
           ))}
         </div>
@@ -281,9 +286,10 @@ export default function SummaryPage() {
           <p className={`mt-3 inline-flex rounded-full px-4 py-1.5 text-base font-bold ${
             percentDelta > 0 ? 'bg-emerald-50 text-emerald-700' : percentDelta < 0 ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-700'
           }`}>
-            {percentDelta > 0 ? `↑ שיפור של ${percentDelta}% לעומת הפעם הקודמת (${previousPercent}%)`
-              : percentDelta < 0 ? `בפעם הקודמת היה ${previousPercent}%. בפעם הבאה נשפר`
-                : `אותה תוצאה כמו בפעם הקודמת (${previousPercent}%)`}
+            <T
+              id={percentDelta > 0 ? 'summary.delta.up' : percentDelta < 0 ? 'summary.delta.down' : 'summary.delta.same'}
+              values={{ delta: percentDelta, previous: previousPercent }}
+            />
           </p>
         )}
 
@@ -294,9 +300,9 @@ export default function SummaryPage() {
         {tiles.length > 1 && !mistakesPractice && (
           <div className="mx-auto mt-4 max-w-xl text-right">
             <div className="mb-2 text-base font-bold text-slate-700">
-              השלמתם {doneCount} מתוך {tiles.length} {levelUnit} ב{displaySubject(selectedGrade, shownSubject)}
+              <T id="summary.progress" values={{ done: doneCount, total: tiles.length, unit: levelUnit, subject: displaySubject(selectedGrade, shownSubject) }} />
             </div>
-            <div className="flex flex-wrap gap-1.5" role="img" aria-label={`${doneCount} מתוך ${tiles.length} ${levelUnit}`}>
+            <div className="flex flex-wrap gap-1.5" role="img" aria-label={t('summary.progress.label', { done: doneCount, total: tiles.length, unit: levelUnit })}>
               {tiles.map((tile, index) => (
                 <i key={tile.key} title={tile.label} className={`study-dot ${isTileDone(tile, index) ? 'study-dot--done' : ''} ${index === currentTileIndex ? 'ring-4 ring-violet-100' : ''}`} />
               ))}
@@ -306,22 +312,22 @@ export default function SummaryPage() {
 
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           {offerAnotherExam && (
-            <button onClick={handleAnotherExam} className="btn-primary px-6 py-3 text-lg">מבחן נוסף</button>
+            <button onClick={handleAnotherExam} className="btn-primary px-6 py-3 text-lg"><T id="summary.anotherExam" /></button>
           )}
           {mistakes.length > 0 && (
             <button onClick={handleMistakesPractice} className={`${offerAnotherExam ? 'btn-secondary' : 'btn-primary'} px-6 py-3 text-lg`}>
               <RotateCcw className="h-5 w-5" aria-hidden="true" />
-              תרגול על הטעויות ({mistakes.length})
+              <T id="summary.mistakes.button" values={{ count: mistakes.length }} />
             </button>
           )}
           {nextTile && (
             <button onClick={handleNextLevel} className={`${mistakes.length > 0 ? 'btn-secondary' : 'btn-primary'} px-6 py-3 text-lg`}>
-              {track?.levelsKind === 'subtopic' ? 'לתת-הנושא הבא' : 'לרמה הבאה'}: {nextTile.label}
+              <T id={track?.levelsKind === 'subtopic' ? 'summary.next.subtopic' : 'summary.next.level'} />: {nextTile.label}
               <ArrowLeft className="h-5 w-5" aria-hidden="true" />
             </button>
           )}
           {mistakes.length === 0 && !nextTile && !offerAnotherExam && (
-            <button onClick={() => navigate('/subject')} className="btn-primary px-6 py-3 text-lg">בחירת נושא חדש</button>
+            <button onClick={() => navigate('/subject')} className="btn-primary px-6 py-3 text-lg"><T id="summary.newSubject" /></button>
           )}
         </div>
       </section>
@@ -329,9 +335,9 @@ export default function SummaryPage() {
       {isGeneralExam && subjectBreakdown.length > 0 && (
         <section className="edu-card">
           <div className="mb-5 text-right">
-            <h2 className="text-2xl font-bold text-slate-950">פילוח לפי נושא</h2>
+            <h2 className="text-2xl font-bold text-slate-950"><T id="summary.breakdown.title" /></h2>
             <p className="mt-2 text-sm leading-6 text-slate-600">
-              כמה תשובות נכונות נאספו בכל נושא במבחן הכללי - שימושי כדי לדעת איפה כדאי להתמקד בתרגול הבא.
+              <T id="summary.breakdown.text" />
             </p>
           </div>
 
@@ -345,7 +351,7 @@ export default function SummaryPage() {
                   }`}>
                     {entry.percent}%
                   </span>
-                  <span className="text-xs font-semibold text-slate-500">{entry.correct} מתוך {entry.total}</span>
+                  <span className="text-xs font-semibold text-slate-500"><T id="summary.breakdown.count" values={{ correct: entry.correct, total: entry.total }} /></span>
                 </div>
               </div>
             ))}
@@ -357,7 +363,7 @@ export default function SummaryPage() {
         <>
           {successes.length > 0 && (
             <AnswerSection
-              title="תשובות נכונות"
+              title={t('summary.stat.correct')}
               tone="border-emerald-100 bg-emerald-50"
               items={successes}
             />
@@ -365,7 +371,7 @@ export default function SummaryPage() {
 
           {mistakes.length > 0 && (
             <AnswerSection
-              title="תשובות שגויות"
+              title={t('summary.section.wrong')}
               tone="border-red-100 bg-red-50"
               items={mistakes}
             />
@@ -374,7 +380,7 @@ export default function SummaryPage() {
       ) : (
         mistakes.length > 0 && (
           <AnswerSection
-            title="שאלות לחיזוק נוסף 🧠"
+            title={t('summary.section.practice')}
             tone="border-red-100 bg-red-50"
             items={mistakes}
           />
@@ -383,13 +389,13 @@ export default function SummaryPage() {
 
       <div className="flex flex-col gap-3 sm:flex-row">
         <button onClick={() => navigate('/track')} className={isExam ? 'btn-primary' : 'btn-secondary'}>
-          חזרה למסלול
+          <T id="summary.backToTrack" />
         </button>
         <button onClick={offerAnotherExam ? handleAnotherExam : handleRetry} className={isExam ? 'btn-secondary' : 'btn-primary'}>
-          {offerAnotherExam ? 'מבחן נוסף' : 'התחלה מחדש'}
+          <T id={offerAnotherExam ? 'summary.anotherExam' : 'summary.restart'} />
         </button>
         <button onClick={() => navigate('/subject')} className="btn-muted">
-          בחירת נושא אחר
+          <T id="summary.otherSubject" />
         </button>
       </div>
     </div>

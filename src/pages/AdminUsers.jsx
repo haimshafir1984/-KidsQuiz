@@ -8,6 +8,7 @@ import PaymentsPanel from './admin/PaymentsPanel'
 import PlansManager from './admin/PlansManager'
 import PaymentReviews from './admin/PaymentReviews'
 import SubscriptionDefaults from './admin/SubscriptionDefaults'
+import AdminsManager from './admin/AdminsManager'
 import StudentAccessFields from './admin/StudentAccessFields'
 
 const COLUMNS = [
@@ -271,6 +272,7 @@ export default function AdminUsers({ stats }) {
       {API_ENABLED && <SubscriptionDefaults settings={subscriptionSettings} onSaved={setSubscriptionSettings} />}
       {API_ENABLED && <PaymentReviews />}
       {API_ENABLED && <PlansManager />}
+      {API_ENABLED && <AdminsManager />}
 
       <section className="edu-card p-0 overflow-hidden">
         <div className="border-b border-slate-200 px-6 py-4 text-right">

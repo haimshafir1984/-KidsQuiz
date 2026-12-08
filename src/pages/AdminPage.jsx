@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Users, BookCopy, History, Settings, Wallet, MessageCircle } from 'lucide-react'
+import { Users, BookCopy, History, Settings, Wallet, MessageCircle, FileText } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import AdminUsers from './AdminUsers'
 import AdminActivity from './AdminActivity'
@@ -13,6 +13,7 @@ import LocalTracksNotice from './admin/LocalTracksNotice'
 import SiteSettingsTab from './admin/SiteSettingsTab'
 import FinanceTab from './admin/FinanceTab'
 import InterviewTab from './admin/InterviewTab'
+import LegalTab from './admin/LegalTab'
 
 export default function AdminPage() {
   const { questions, storageError, clearStorageError, localOnlyTracks, uploadLocalTracks, dismissLocalTracks } = useApp()
@@ -88,6 +89,14 @@ export default function AdminPage() {
           icon={MessageCircle}
           onClick={() => setActiveTab('interview')}
         />
+        {API_ENABLED && (
+          <TabButton
+            active={activeTab === 'legal'}
+            label="דפים משפטיים"
+            icon={FileText}
+            onClick={() => setActiveTab('legal')}
+          />
+        )}
         <TabButton
           active={activeTab === 'settings'}
           label="הגדרות האתר"
@@ -108,6 +117,7 @@ export default function AdminPage() {
       {activeTab === 'finance' && <FinanceTab />}
       {activeTab === 'interview' && <InterviewTab pushToast={pushToast} />}
       {activeTab === 'activity' && <AdminActivity />}
+      {activeTab === 'legal' && <LegalTab pushToast={pushToast} />}
       {activeTab === 'settings' && <SiteSettingsTab pushToast={pushToast} />}
 
       {/* לשונית התוכן נשארת טעונה, כדי שהמקום בעץ לא יאבד במעבר בין לשוניות */}

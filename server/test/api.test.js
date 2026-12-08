@@ -1668,3 +1668,49 @@ describe('בריאות', () => {
     assert.equal(res.statusCode, 200)
   })
 })
+
+describe('מנהלים ודפים משפטיים', () => {
+  const login = async (identifier, password) => {
+    const session = client()
+    const response = await session.call('POST', '/api/auth/login', { identifier, password })
+    assert.equal(response.status, 200)
+    return session
+  }
+
+  test('הוספת מנהל דורשת מנהל וסיסמה נכונה, והסרת ההרשאה מנתקת אותו', async () => {
+    const admin = await login('admin@example.com', 'admin-pass-123')
+    const body = { firstName: 'שנייה', email: 'second@example.com', password: 'second-pass-123', currentPassword: 'admin-pass-123' }
+    assert.equal((await client().call('POST', '/api/admin/admins', body)).status, 401)
+    assert.equal((await admin.call('POST', '/api/admin/admins', { ...body, currentPassword: 'wrong' })).status, 400)
+    assert.equal((await admin.call('POST', '/api/admin/admins', { ...body, password: 'short' })).status, 400)
+    assert.equal((await admin.call('POST', '/api/admin/admins', body)).status, 200)
+
+    const second = await login('second@example.com', 'second-pass-123')
+    const { admins } = (await admin.call('GET', '/api/admin/admins')).body
+    const added = admins.find(item => item.email === 'second@example.com')
+    const self = admins.find(item => item.self)
+    assert.equal((await admin.call('POST', `/api/admin/admins/${self.id}/revoke`, { currentPassword: 'admin-pass-123' })).status, 400)
+    assert.equal((await admin.call('POST', `/api/admin/admins/${added.id}/revoke`, { currentPassword: 'admin-pass-123' })).status, 200)
+    assert.equal((await second.call('GET', '/api/admin/admins')).status, 401)
+
+    // חשבון קיים הופך למנהל רק באישור מפורש
+    const again = { email: 'second@example.com', currentPassword: 'admin-pass-123' }
+    const refused = await admin.call('POST', '/api/admin/admins', again)
+    assert.equal(refused.status, 409)
+    assert.equal(refused.body.exists, true)
+    assert.equal((await admin.call('POST', '/api/admin/admins', { ...again, promote: true })).status, 200)
+  })
+
+  test('דפים משפטיים: קריאה ציבורית, עריכה למנהל והחזרה למקור', async () => {
+    const admin = await login('admin@example.com', 'admin-pass-123')
+    const { content } = (await client().call('GET', '/api/legal')).body
+    assert.equal(content.draft, true)
+    assert.equal((await client().call('PUT', '/api/admin/legal', content)).status, 401)
+    assert.equal((await admin.call('PUT', '/api/admin/legal', { ...content, draft: false })).status, 400)
+    const next = { ...content, draft: false, operator: 'מפעיל לבדיקה', contact: 'help@example.com' }
+    assert.equal((await admin.call('PUT', '/api/admin/legal', next)).status, 200)
+    assert.equal((await client().call('GET', '/api/legal')).body.content.operator, 'מפעיל לבדיקה')
+    assert.equal((await admin.call('DELETE', '/api/admin/legal')).status, 200)
+    assert.equal((await client().call('GET', '/api/legal')).body.content.draft, true)
+  })
+})

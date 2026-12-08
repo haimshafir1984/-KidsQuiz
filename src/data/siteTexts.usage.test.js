@@ -21,7 +21,8 @@ const templatePattern = new RegExp(`\`((?:${screens})\\.[^\`]*\\$\\{[^\`]*)\``, 
 const code = sourceFiles(SRC).map(path => readFileSync(path, 'utf8')).join('\n')
 const literals = [...new Set([...code.matchAll(literalPattern)].map(match => match[1]))]
 const templates = [...new Set([...code.matchAll(templatePattern)].map(match => match[1]))]
-const ids = Object.keys(TEXTS)
+// טקסטי עמודי הנחיתה לא מופיעים במסכי React, ונבדקים ב-landingPages.test.js
+const ids = Object.keys(TEXTS).filter(id => !id.startsWith('landing.'))
 
 // תבנית דינמית כמו grade.${grade.value}.label הופכת לביטוי רגולרי
 const templateMatchers = templates.map(template => new RegExp(`^${template

@@ -74,5 +74,8 @@
             "createStartMenuShortcut": true,
             "shortcutName": "KidsQuiz Offline"
         }
+    },
+    "overrides": {
+        "tar": "^8.1.5"
     }
 }
