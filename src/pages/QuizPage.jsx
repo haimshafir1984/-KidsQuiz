@@ -378,6 +378,25 @@ export default function QuizPage() {
   const completedRef = useRef(false)
   const finishQuizRef = useRef(finishQuiz)
   const persistTimeoutRef = useRef(null)
+  // הפעולה ש-Enter מבצע כרגע (בדיקת תשובה או מעבר לשאלה הבאה); מתעדכנת בכל רינדור
+  const enterActionRef = useRef(null)
+
+  // Enter מקדם בתרגול: מאשר את התשובה שנבחרה, ואחרי המשוב עובר לשאלה הבאה
+  useEffect(() => {
+    function onKeyDown(event) {
+      if (event.key !== 'Enter' || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
+      const target = event.target
+      if (target instanceof Element && target.closest('input, textarea, select, a, [role="dialog"]')) return
+      // כפתור מחוץ לאזור השאלה (תפריט, כותרת) ממשיך לפעול כרגיל
+      if (target instanceof Element && target.closest('button') && !target.closest('.study-page')) return
+      const action = enterActionRef.current
+      if (!action) return
+      event.preventDefault()
+      action()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   useEffect(() => {
     finishQuizRef.current = finishQuiz
@@ -584,6 +603,14 @@ export default function QuizPage() {
       results: resultsRef.current,
     })
   }
+
+  enterActionRef.current = isGeneralExam || showFinishConfirm
+    ? null
+    : answered
+      ? handleNext
+      : pendingChoice !== null && (question.type === 'multiple' || question.type === 'sentence_completion')
+        ? () => handleAnswer(pendingChoice)
+        : null
 
   function handleNextExamPage() {
     if (isLastPage) {
