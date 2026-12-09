@@ -38,6 +38,8 @@ export async function buildApp({
   // תשלום מקוון: כבוי כל עוד NEDARIM_MOSAD ו-NEDARIM_API_VALID לא מוגדרים
   nedarim = readNedarimConfig(process.env, config.publicUrl),
   nedarimFetch = fetch,
+  // הורדת קובץ ההתקנה של גרסת האופליין
+  installerFetch = fetch,
   // שליחת מיילים (שחזור סיסמה): כבויה כל עוד SMTP_HOST ו-MAIL_FROM לא מוגדרים
   mailer = createMailer(process.env),
 }) {
@@ -54,6 +56,7 @@ export async function buildApp({
   app.decorate('cloudflareOnly', cloudflareOnly)
   app.decorate('nedarim', nedarim)
   app.decorate('nedarimFetch', nedarimFetch)
+  app.decorate('installerFetch', installerFetch)
   app.decorate('mailer', mailer)
   // שחזור סיסמה: מעט בקשות לכל מייל, כדי שלא ישמש להצפת תיבה של מישהו
   app.decorate('resetLimiter', createAttemptLimiter({ maxPerIpAccount: 3, maxPerAccount: 5 }))

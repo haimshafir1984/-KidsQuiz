@@ -7,7 +7,7 @@ import {
   handleCallback, hashToken, nedarimEnabledFor, tokenMatches,
 } from '../nedarim.js'
 import {
-  MANUAL_METHODS, MANUAL_PROVIDER, confirmWithClient, createPendingPayment, lockUser, publicPayment, publicPlan, withTransaction,
+  FREE_PROVIDER, MANUAL_METHODS, MANUAL_PROVIDER, confirmWithClient as confirmFree, confirmWithClient, createPendingPayment, lockUser, publicPayment, publicPlan, withTransaction,
 } from '../billing.js'
 import { UUID_PATTERN } from '../validators.js'
 import { buildFinanceReport, loadFinanceExport, parseFinanceFilters } from '../finance.js'
@@ -65,6 +65,38 @@ export async function userBillingRoutes(app) {
     }
     await pool.query('UPDATE payments SET provider_order_id = $2 WHERE id = $1', [payment.id, created.transactionId])
     return { success: true, paymentId: payment.id, transactionId: created.transactionId, key: created.key }
+  })
+
+  // מסלול ללא תשלום (מחיר 0): המשתמש פותח אותו בעצמו, פעם אחת לכל מסלול. הכול נקבע בשרת
+  app.post('/billing/free-plan', {
+    preHandler: requireAccount, config: { rateLimit: { max: 10, timeWindow: '1 hour' } },
+  }, async (request, reply) => {
+    const { planId } = request.body || {}
+    if (!UUID_PATTERN.test(planId || '')) return reply.code(400).send({ error: 'יש לבחור מסלול' })
+    const plan = (await pool.query('SELECT * FROM plans WHERE id = $1 AND active AND price_agorot = 0', [planId])).rows[0]
+    if (!plan) return reply.code(404).send({ error: 'המסלול לא נמצא' })
+    if (request.user.role === 'admin') return reply.code(400).send({ error: 'חשבון מנהל לא צריך מנוי' })
+
+    const transactionId = `free-${request.user.id}-${plan.id}`
+    const result = await withTransaction(pool, async client => {
+      await lockUser(client, request.user.id)
+      const used = await client.query('SELECT 1 FROM payments WHERE provider = $1 AND provider_transaction_id = $2', [FREE_PROVIDER, transactionId])
+      if (used.rowCount > 0) return { ok: false, reason: 'used', rollback: true }
+      const pending = await createPendingPayment(client, {
+        userId: request.user.id, plan, method: 'other', provider: FREE_PROVIDER, note: 'מסלול ללא תשלום',
+      })
+      const confirmed = await confirmFree(client, { paymentId: pending.id, amountAgorot: 0, provider: FREE_PROVIDER, transactionId })
+      if (!confirmed.ok) return { ...confirmed, rollback: true }
+      await client.query(
+        'INSERT INTO audit_log (actor_id, action, entity, entity_id, after) VALUES ($1, \'free_plan\', \'user\', $2, $3)',
+        [request.user.id, request.user.id, { paymentId: pending.id, planId: plan.id, durationDays: plan.duration_days }],
+      )
+      return confirmed
+    })
+    if (!result.ok) {
+      return reply.code(409).send({ error: result.reason === 'used' ? 'כבר השתמשתם במסלול הזה' : 'לא ניתן לפתוח את המסלול' })
+    }
+    return { success: true }
   })
 
   // מצב תשלום של המשתמש עצמו: הדף שואל אחרי התשלום אם העדכון מנדרים כבר הגיע
@@ -140,7 +172,7 @@ export async function adminBillingRoutes(app) {
     const body = request.body || {}
     const name = clean(body.name, 100)
     if (!name) return reply.code(400).send({ error: 'חסר שם למסלול' })
-    if (!intInRange(body.priceAgorot, 1, MAX_AMOUNT_AGOROT)) return reply.code(400).send({ error: 'המחיר אינו תקין' })
+    if (!intInRange(body.priceAgorot, 0, MAX_AMOUNT_AGOROT)) return reply.code(400).send({ error: 'המחיר אינו תקין' })
     if (!intInRange(body.durationDays, 1, 3660)) return reply.code(400).send({ error: 'מספר הימים אינו תקין' })
     const maxInstallments = body.maxInstallments ?? 1
     if (!intInRange(maxInstallments, 1, 36)) return reply.code(400).send({ error: 'מספר התשלומים אינו תקין' })

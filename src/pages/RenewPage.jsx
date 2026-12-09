@@ -16,6 +16,10 @@ export default function RenewPage() {
   const [billing, setBilling] = useState({ plans: [], payments: [], onlineEnabled: false, error: null })
   const [checking, setChecking] = useState(false)
   const [stillExpired, setStillExpired] = useState(false)
+  const [freeBusy, setFreeBusy] = useState(false)
+  const [freeError, setFreeError] = useState('')
+  const paidPlans = billing.plans.filter(plan => plan.priceAgorot > 0)
+  const freePlans = billing.plans.filter(plan => plan.priceAgorot === 0)
 
   useEffect(() => {
     let cancelled = false
@@ -26,6 +30,19 @@ export default function RenewPage() {
     })
     return () => { cancelled = true }
   }, [])
+
+  async function handleFreePlan(plan) {
+    setFreeBusy(true)
+    setFreeError('')
+    const response = await api.post('/billing/free-plan', { planId: plan.id })
+    if (!response.ok) {
+      setFreeBusy(false)
+      setFreeError(response.error)
+      return
+    }
+    await refreshUser()
+    setFreeBusy(false)
+  }
 
   async function handleCheckAgain() {
     setChecking(true)
@@ -68,9 +85,23 @@ export default function RenewPage() {
 
       {billing.error && <p role="alert" className="text-base font-semibold text-red-700">{billing.error}</p>}
 
-      {billing.onlineEnabled && <NedarimCheckout plans={billing.plans} onPaid={refreshUser} />}
+      {billing.onlineEnabled && paidPlans.length > 0 && <NedarimCheckout plans={paidPlans} onPaid={refreshUser} />}
 
-      {!billing.onlineEnabled && billing.plans.length > 0 && (
+      {freePlans.length > 0 && (
+        <section className="edu-card">
+          <h2 className="text-2xl font-bold text-slate-950"><T id="renew.free.title" /></h2>
+          <div className="mt-4 flex flex-wrap gap-3">
+            {freePlans.map(plan => (
+              <button key={plan.id} type="button" onClick={() => handleFreePlan(plan)} disabled={freeBusy} className="btn-primary">
+                {freeBusy ? <T id="renew.free.opening" /> : <T id="renew.free.button" values={{ name: plan.name, days: plan.durationDays }} />}
+              </button>
+            ))}
+          </div>
+          {freeError && <p role="alert" className="mt-3 text-base font-semibold text-red-700">{freeError}</p>}
+        </section>
+      )}
+
+      {!billing.onlineEnabled && paidPlans.length > 0 && (
         <section className="edu-card">
           <h2 className="text-2xl font-bold text-slate-950"><T id="renew.plans.title" /></h2>
           <ul className="mt-4 space-y-3">
@@ -88,7 +119,7 @@ export default function RenewPage() {
         <section className="edu-card">
           <h2 className="text-2xl font-bold text-slate-950"><T id="renew.payments.title" /></h2>
           <ul className="mt-4 space-y-2">
-            {billing.payments.map(payment => (
+            {billing.payments.filter(payment => payment.amountAgorot > 0).map(payment => (
               <li key={payment.id} className="flex flex-wrap justify-between gap-2 border-t border-slate-200 pt-2 text-base text-slate-700">
                 <span>{new Date(payment.paidAt || payment.createdAt).toLocaleDateString('he-IL')}{payment.planName ? ` | ${payment.planName}` : ''}</span>
                 <span>{formatAgorot(payment.amountAgorot)}{payment.status === 'cancelled' && <> <T id="renew.payments.cancelled" /></>}</span>

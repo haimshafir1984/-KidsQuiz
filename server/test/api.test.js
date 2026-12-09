@@ -906,7 +906,7 @@ describe('תשלומים: גישה מוגבלת, אישור תשלום וריש�
   })
 
   test('מסלולים: ולידציה, השבתה, ומחיר שהמשתמש רואה', async () => {
-    for (const bad of [{ name: '', priceAgorot: 100, durationDays: 30 }, { name: 'א', priceAgorot: 0, durationDays: 30 }, { name: 'א', priceAgorot: 10.5, durationDays: 30 }, { name: 'א', priceAgorot: 100, durationDays: 0 }]) {
+    for (const bad of [{ name: '', priceAgorot: 100, durationDays: 30 }, { name: 'א', priceAgorot: -1, durationDays: 30 }, { name: 'א', priceAgorot: 10.5, durationDays: 30 }, { name: 'א', priceAgorot: 100, durationDays: 0 }]) {
       assert.equal((await admin.call('POST', '/api/admin/plans', bad)).status, 400, JSON.stringify(bad))
     }
     const plan = (await admin.call('POST', '/api/admin/plans', { name: 'שנתי', priceAgorot: 24000, durationDays: 365 })).body.plan
@@ -917,6 +917,30 @@ describe('תשלומים: גישה מוגבלת, אישור תשלום וריש�
     await admin.call('PATCH', `/api/admin/plans/${plan.id}`, { active: false })
     assert.ok(!(await c.call('GET', '/api/billing')).body.plans.some(item => item.id === plan.id))
     assert.equal((await admin.call('PATCH', '/api/admin/plans/xyz', { active: true })).status, 400)
+  })
+
+  test('מסלול ללא תשלום: המשתמש פותח בעצמו, פעם אחת, והמנוי מתארך', async () => {
+    const plan = (await admin.call('POST', '/api/admin/plans', { name: 'בדיקות', priceAgorot: 0, durationDays: 14 })).body.plan
+    assert.equal(plan.priceAgorot, 0)
+    const { c, id } = await newStudent('pay-free@example.com', 'חינם')
+    await expire(id)
+    assert.equal((await c.call('GET', '/api/questions')).status, 403)
+
+    const paid = (await admin.call('POST', '/api/admin/plans', { name: 'בתשלום', priceAgorot: 5000, durationDays: 30 })).body.plan
+    assert.equal((await c.call('POST', '/api/billing/free-plan', { planId: paid.id })).status, 404)
+    assert.equal((await c.call('POST', '/api/billing/free-plan', { planId: 'x' })).status, 400)
+    assert.equal((await client().call('POST', '/api/billing/free-plan', { planId: plan.id })).status, 401)
+
+    assert.equal((await c.call('POST', '/api/billing/free-plan', { planId: plan.id })).status, 200)
+    const until = new Date((await userRow(id)).subscription_until).getTime()
+    assert.ok(Math.abs(until - (Date.now() + 14 * DAY)) < 60000)
+    assert.equal((await c.call('GET', '/api/questions')).status, 200)
+    // פעם אחת לכל מסלול
+    assert.equal((await c.call('POST', '/api/billing/free-plan', { planId: plan.id })).status, 409)
+    // מסלול שהושבת לא נפתח
+    await admin.call('PATCH', `/api/admin/plans/${plan.id}`, { active: false })
+    const { c: other } = await newStudent('pay-free2@example.com', 'חינם2')
+    assert.equal((await other.call('POST', '/api/billing/free-plan', { planId: plan.id })).status, 404)
   })
 
   test('רישום ידני: מאריך פעם אחת, מופיע לתלמיד, ניתן לביטול ונרשם ביומן', async () => {
@@ -1719,22 +1743,37 @@ describe('מנהלים ודפים משפטיים', () => {
   })
 })
 
-describe('רישיון אופליין', () => {
-  test('רק למחובר, והקובץ מתקבל בתוכנה ונמצא לבד בתיקיית ההורדות', async () => {
-    assert.equal((await client().call('GET', '/api/offline-license')).status, 401)
-    const session = client()
-    await session.call('POST', '/api/auth/login', { identifier: 'admin@example.com', password: 'admin-pass-123' })
-    const { status, body } = await session.call('GET', '/api/offline-license')
-    assert.equal(status, 200)
+describe('התקנת אופליין עם רישיון', () => {
+  test('רק למחובר, והתוכנה קוראת את הרישיון מסוף הקובץ', async () => {
+    assert.equal((await client().call('GET', '/api/offline-installer')).status, 401)
+
+    const setup = Buffer.from('MZ-fake-installer')
+    const local = await buildApp({
+      pool, rateLimitMax: 1000, authRateLimitMax: 1000, mailer: mail,
+      installerFetch: async () => new Response(setup, { headers: { 'content-length': String(setup.length) } }),
+    })
+    const login = await local.inject({ method: 'POST', url: '/api/auth/login', headers: ORIGIN, payload: { identifier: 'admin@example.com', password: 'admin-pass-123' } })
+    const cookie = String(login.headers['set-cookie']).split(';')[0]
+    const response = await local.inject({ method: 'GET', url: '/api/offline-installer', headers: { ...ORIGIN, cookie } })
+    await local.close()
+
+    assert.equal(response.statusCode, 200)
+    const file = response.rawPayload
+    assert.equal(file.length, setup.length + 1000)
+    assert.equal(Number(response.headers['content-length']), file.length)
+    assert.deepEqual(file.subarray(0, setup.length), setup)
 
     const desktop = createRequire(import.meta.url)('../../electron/license.cjs')
-    assert.equal(desktop.validateLicense(body.license).valid, true)
-    assert.equal(desktop.validateLicense({ ...body.license, endDate: '2999-01-01' }).reason, 'invalid_signature')
-
     const folder = mkdtempSync(join(tmpdir(), 'kq-license-'))
-    assert.equal(desktop.findDownloadedLicense(folder), null)
-    writeFileSync(join(folder, 'kidsquiz-license (1).json'), JSON.stringify(body.license))
-    assert.equal(desktop.findDownloadedLicense(folder).signature, body.license.signature)
+    assert.equal(desktop.readInstallerLicense(folder), null)
+    writeFileSync(join(folder, 'installer-license.txt'), file.subarray(-1000))
+    const license = desktop.readInstallerLicense(folder)
+    assert.equal(desktop.validateLicense(license).valid, true)
+    assert.equal(desktop.validateLicense({ ...license, endDate: '2999-01-01' }).reason, 'invalid_signature')
+
+    // קובץ רישיון בתיקייה עדיין נמצא (רישיון ידני)
+    writeFileSync(join(folder, 'kidsquiz-license (1).json'), JSON.stringify(license))
+    assert.equal(desktop.findDownloadedLicense(folder).signature, license.signature)
     rmSync(folder, { recursive: true, force: true })
   })
 })

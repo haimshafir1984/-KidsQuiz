@@ -26,9 +26,9 @@ export default function PlansManager() {
   async function handleCreate(event) {
     event.preventDefault()
     setMessage(null)
-    const priceAgorot = parseShekels(price)
+    const priceAgorot = parseShekels(price, { allowZero: true })
     const durationDays = Number(days)
-    if (!name.trim() || !priceAgorot || !(Number.isInteger(durationDays) && durationDays >= 1 && durationDays <= 3660)) {
+    if (!name.trim() || priceAgorot === null || !(Number.isInteger(durationDays) && durationDays >= 1 && durationDays <= 3660)) {
       return setMessage({ ok: false, text: 'יש למלא שם, מחיר בשקלים ומספר ימים' })
     }
     setBusy(true)
@@ -66,7 +66,7 @@ export default function PlansManager() {
         {plans.map(plan => (
           <li key={plan.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2 text-base text-slate-800">
             <span className={plan.active ? '' : 'text-slate-400'}>
-              {plan.name} | {formatAgorot(plan.priceAgorot)} | {plan.durationDays} ימים{plan.active ? '' : ' | לא פעיל'}
+              {plan.name} | {plan.priceAgorot === 0 ? 'ללא תשלום' : formatAgorot(plan.priceAgorot)} | {plan.durationDays} ימים{plan.active ? '' : ' | לא פעיל'}
             </span>
             <span className="flex flex-wrap items-center gap-2">
               <label className="flex items-center gap-1 text-sm text-slate-600">
@@ -86,7 +86,7 @@ export default function PlansManager() {
 
       <form onSubmit={handleCreate} className="mt-4 grid gap-2 sm:grid-cols-5">
         <input value={name} onChange={event => setName(event.target.value)} aria-label="שם המסלול" placeholder="שם המסלול" maxLength={100} className="input-field" />
-        <input value={price} onChange={event => setPrice(event.target.value)} aria-label="מחיר בשקלים" placeholder="מחיר בשקלים" inputMode="decimal" className="input-field" />
+        <input value={price} onChange={event => setPrice(event.target.value)} aria-label="מחיר בשקלים" placeholder="מחיר בשקלים (0 = ללא תשלום)" inputMode="decimal" className="input-field" />
         <input value={days} onChange={event => setDays(event.target.value)} aria-label="מספר ימים" placeholder="מספר ימים" inputMode="numeric" className="input-field" />
         <select value={installments} onChange={event => setInstallments(event.target.value)} aria-label="מספר תשלומים מרבי" className="input-field">
           {INSTALLMENT_CHOICES.map(count => <option key={count} value={count}>{count === 1 ? 'תשלום אחד' : `עד ${count} תשלומים`}</option>)}

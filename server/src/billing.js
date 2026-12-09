@@ -6,6 +6,7 @@ import { config } from './config.js'
 const DAY_MS = 86400000
 
 export const MANUAL_PROVIDER = 'manual'
+export const FREE_PROVIDER = 'free'
 export const MANUAL_METHODS = new Set(['bank_transfer', 'cash', 'check', 'other'])
 
 // מצב המנוי אחרי תשלום: התקופה מתווספת לסוף התקופה הנוכחית (כולל ניסיון שעוד לא נגמר), או מהיום אם פגה
