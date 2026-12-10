@@ -6,6 +6,8 @@ import TextEditBar from './components/shared/TextEditBar'
 import TextEditorDialog from './components/shared/TextEditorDialog'
 import Header from './components/shared/Header'
 import ScrollToTop from './components/shared/ScrollToTop'
+import AccessibilityMenu from './components/shared/AccessibilityMenu'
+import SkipLink from './components/shared/SkipLink'
 import WelcomePage from './pages/WelcomePage'
 import AuthPage from './pages/AuthPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
@@ -126,9 +128,10 @@ function AppRoutes() {
   return (
     <DesktopGate desktopState={desktopState}>
       <div className={editMode ? "min-h-screen pb-24" : "min-h-screen"}>
+        <SkipLink />
         <ScrollToTop />
         <Header />
-        <main className="mx-auto w-full max-w-5xl px-4 pb-8 sm:px-6 lg:px-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 pb-8 sm:px-6 lg:px-8">
           {!appReady ? (
             <div className="flex min-h-[60vh] items-center justify-center">
               <p className="text-lg font-semibold text-slate-600">טוענים...</p>
@@ -172,6 +175,7 @@ function AppRoutes() {
         <LegalFooter />
         <TextEditBar />
         <TextEditorDialog />
+        <AccessibilityMenu />
       </div>
     </DesktopGate>
   )

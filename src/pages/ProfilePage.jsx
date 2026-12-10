@@ -308,33 +308,33 @@ export default function ProfilePage() {
             <form onSubmit={handleSubmit} className="space-y-5">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-2 block text-base font-semibold text-slate-900"><T id="profile.form.firstName" /></label>
-                  <input value={form.firstName} onChange={event => handleChange('firstName', event.target.value)} className="input-field" />
+                  <label htmlFor="profile-firstName" className="mb-2 block text-base font-semibold text-slate-900"><T id="profile.form.firstName" /></label>
+                  <input id="profile-firstName" value={form.firstName} onChange={event => handleChange('firstName', event.target.value)} className="input-field" />
                 </div>
                 <div>
-                  <label className="mb-2 block text-base font-semibold text-slate-900"><T id="profile.form.lastName" /></label>
-                  <input value={form.lastName} onChange={event => handleChange('lastName', event.target.value)} className="input-field" />
+                  <label htmlFor="profile-lastName" className="mb-2 block text-base font-semibold text-slate-900"><T id="profile.form.lastName" /></label>
+                  <input id="profile-lastName" value={form.lastName} onChange={event => handleChange('lastName', event.target.value)} className="input-field" />
                 </div>
               </div>
 
               <div>
-                <label className="mb-2 block text-base font-semibold text-slate-900"><T id="profile.form.city" /></label>
+                <label htmlFor="profile-city" className="mb-2 block text-base font-semibold text-slate-900"><T id="profile.form.city" /></label>
                 <div className="relative">
                   <MapPin className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input value={form.city} onChange={event => handleChange('city', event.target.value)} className="input-field pr-10" />
+                  <input id="profile-city" value={form.city} onChange={event => handleChange('city', event.target.value)} className="input-field pr-10" />
                 </div>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-2 block text-base font-semibold text-slate-900"><T id="profile.form.birthDate" /></label>
-                  <input type="date" value={form.birthDate} onChange={event => handleChange('birthDate', event.target.value)} className="input-field" />
+                  <label htmlFor="profile-birthDate" className="mb-2 block text-base font-semibold text-slate-900"><T id="profile.form.birthDate" /></label>
+                  <input id="profile-birthDate" type="date" value={form.birthDate} onChange={event => handleChange('birthDate', event.target.value)} className="input-field" />
                 </div>
                 <div>
-                  <label className="mb-2 block text-base font-semibold text-slate-900"><T id="profile.form.phone" /></label>
+                  <label htmlFor="profile-phone" className="mb-2 block text-base font-semibold text-slate-900"><T id="profile.form.phone" /></label>
                   <div className="relative">
                     <Phone className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                    <input value={form.phone} onChange={event => handleChange('phone', event.target.value)} className="input-field pr-10" />
+                    <input id="profile-phone" value={form.phone} onChange={event => handleChange('phone', event.target.value)} className="input-field pr-10" />
                   </div>
                 </div>
               </div>

@@ -25,6 +25,7 @@ export const SCREEN_LABELS = {
   interview: 'הכנה לריאיון',
   demo: 'הדגמה בעמוד הפתיחה',
   landing: 'עמודי נחיתה לגוגל',
+  access: 'כלי הנגישות',
 }
 
 export const screenOf = id => SCREEN_LABELS[String(id).split('.')[0]] || ''
@@ -43,6 +44,20 @@ const sectionTexts = Object.fromEntries(
 const quizPhraseTexts = Object.fromEntries(ALL_PHRASES.flatMap(({ screen, text }, index) => [[`${screen}.phrase.${index}`, text]]))
 
 export const TEXTS = {
+  // תפריט נגישות
+  'access.open': 'תפריט נגישות',
+  'access.title': 'נגישות',
+  'access.close': 'סגירת תפריט הנגישות',
+  'access.textSize': 'גודל הטקסט',
+  'access.contrast': 'ניגודיות גבוהה',
+  'access.grayscale': 'גווני אפור',
+  'access.links': 'הדגשת קישורים',
+  'access.font': 'גופן קריא',
+  'access.motion': 'עצירת אנימציות',
+  'access.reset': 'איפוס הגדרות',
+  'access.statement': 'הצהרת הנגישות',
+  'access.skip': 'דילוג לתוכן הראשי',
+
   // עמוד פתיחה
   'welcome.badge': 'נעמי פרבשטיין | הכנה למבחני כניסה לסמינרים',
   'welcome.title': 'טוב לדעת - הכנה למבחני כניסה לסמינרים',
@@ -230,6 +245,7 @@ export const TEXTS = {
   'quiz.tag.correct': '✔ תשובה נכונה',
   'quiz.tag.yours': '✖ הבחירה שלך',
   'quiz.option.alt': 'אפשרות {option}',
+  'quiz.open.label': 'התשובה שלי',
   'quiz.open.placeholder': 'כתבו את תשובתכם כאן',
   'quiz.submit': 'שליחת תשובה',
   'quiz.list.hint': 'כותבים לפחות {needed} פריטים. אפשר שורה לכל פריט, או להפריד בפסיקים.',

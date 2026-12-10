@@ -72,7 +72,8 @@
             "allowToChangeInstallationDirectory": true,
             "createDesktopShortcut": true,
             "createStartMenuShortcut": true,
-            "shortcutName": "KidsQuiz Offline"
+            "shortcutName": "KidsQuiz Offline",
+            "include": "electron/installer.nsh"
         }
     },
     "overrides": {

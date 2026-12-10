@@ -2,7 +2,7 @@
 const path = require('node:path')
 const fs = require('node:fs')
 const { pathToFileURL } = require('node:url')
-const { readJsonFile, writeJsonFile, validateLicense, findDownloadedLicense } = require('./license.cjs')
+const { readJsonFile, writeJsonFile, validateLicense, findDownloadedLicense, readInstallerLicense } = require('./license.cjs')
 
 
 function getLicensePath() {
@@ -19,10 +19,14 @@ function getLicenseStatus() {
   const licensePath = getLicensePath()
   const options = { persistPaths: [licensePath], userDataPath: app.getPath('userData') }
   let status = validateLicense(readLicenseFile(), options)
-  // אין רישיון תקף: לוקחים לבד את הקובץ שירד יחד עם ההתקנה (גם אחרי חידוש מנוי)
+  // אין רישיון תקף: לוקחים לבד את זה שהגיע בתוך קובץ ההתקנה (גם אחרי חידוש מנוי),
+  // ואם אין, קובץ רישיון שנשמר בתיקיית ההורדות
   if (!status.valid) {
-    const downloaded = findDownloadedLicense(app.getPath('downloads'))
-    if (downloaded && writeJsonFile(licensePath, downloaded)) status = validateLicense(downloaded, options)
+    const fromInstaller = readInstallerLicense(app.getPath('userData'))
+    const found = fromInstaller && validateLicense(fromInstaller).valid
+      ? fromInstaller
+      : findDownloadedLicense(app.getPath('downloads'))
+    if (found && writeJsonFile(licensePath, found)) status = validateLicense(found, options)
   }
   return { isDesktop: true, required: true, licensePath, ...status }
 }

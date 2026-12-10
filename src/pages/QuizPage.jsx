@@ -176,6 +176,7 @@ function OpenText({ onAnswer, answered, reviewMode = false, value = '', onChange
         value={value}
         onChange={event => onChangeText(event.target.value)}
         placeholder={t('quiz.open.placeholder')}
+        aria-label={t('quiz.open.label')}
         className="study-input"
       />
     )
@@ -188,6 +189,7 @@ function OpenText({ onAnswer, answered, reviewMode = false, value = '', onChange
         value={text}
         onChange={event => setText(event.target.value)}
         placeholder={t('quiz.open.placeholder')}
+        aria-label={t('quiz.open.label')}
         className="study-input"
         disabled={answered}
         autoFocus
@@ -202,6 +204,7 @@ function OpenText({ onAnswer, answered, reviewMode = false, value = '', onChange
 }
 
 function ListAnswer({ question, onAnswer, answered }) {
+  const t = useT()
   const [text, setText] = useState('')
   const needed = getListMinItems(question)
 
@@ -220,6 +223,7 @@ function ListAnswer({ question, onAnswer, answered }) {
         value={text}
         onChange={event => setText(event.target.value)}
         rows={5}
+        aria-label={t('quiz.open.label')}
         placeholder={'למשל:\nפריט ראשון\nפריט שני'}
         className="study-input"
         disabled={answered}

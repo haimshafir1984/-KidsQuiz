@@ -195,4 +195,15 @@ function findDownloadedLicense(folder) {
   return found[0]?.license || null
 }
 
-module.exports = { readJsonFile, writeJsonFile, validateLicense, findDownloadedLicense }
+// הרישיון שהמתקין העתיק מסוף קובץ ההתקנה (electron/installer.nsh), או null
+function readInstallerLicense(userDataPath) {
+  try {
+    const text = fs.readFileSync(path.join(userDataPath, 'installer-license.txt'), 'latin1')
+    const encoded = text.match(/^KQLIC:([A-Za-z0-9+/=]+)/)?.[1]
+    return encoded ? JSON.parse(Buffer.from(encoded, 'base64').toString('utf8')) : null
+  } catch {
+    return null
+  }
+}
+
+module.exports = { readJsonFile, writeJsonFile, validateLicense, findDownloadedLicense, readInstallerLicense }

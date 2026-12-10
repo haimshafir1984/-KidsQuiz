@@ -311,8 +311,8 @@ export default function AuthPage() {
             {authTab === 'login' ? (
               <>
                 <div>
-                  <label className="mb-2 block text-base font-semibold text-slate-900"><T id="auth.field.identifier" /></label>
-                  <input
+                  <label htmlFor="auth-identifier" className="mb-2 block text-base font-semibold text-slate-900"><T id="auth.field.identifier" /></label>
+                  <input id="auth-identifier"
                     type="text"
                     value={loginIdentifier}
                     onChange={(event) => setLoginIdentifier(event.target.value)}
@@ -323,8 +323,8 @@ export default function AuthPage() {
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-base font-semibold text-slate-900"><T id="auth.field.password" /></label>
-                  <PasswordInput
+                  <label htmlFor="auth-password" className="mb-2 block text-base font-semibold text-slate-900"><T id="auth.field.password" /></label>
+                  <PasswordInput id="auth-password"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     placeholder={t('auth.field.passwordPlaceholder')}
@@ -340,10 +340,10 @@ export default function AuthPage() {
             ) : (
               <div className="grid gap-5 sm:grid-cols-2">
                 <div>
-                  <label className="mb-2 block text-base font-semibold text-slate-900">
-                    <T id="auth.field.firstName" /> <span className="text-red-500">*</span>
+                  <label htmlFor="auth-firstName" className="mb-2 block text-base font-semibold text-slate-900">
+                    <T id="auth.field.firstName" /> <span className="text-red-700">*</span>
                   </label>
-                  <input
+                  <input id="auth-firstName"
                     type="text"
                     value={registerForm.firstName}
                     onChange={(event) => updateRegisterField('firstName', event.target.value)}
@@ -353,10 +353,10 @@ export default function AuthPage() {
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-base font-semibold text-slate-900">
-                    <T id="auth.field.lastName" /> <span className="text-red-500">*</span>
+                  <label htmlFor="auth-lastName" className="mb-2 block text-base font-semibold text-slate-900">
+                    <T id="auth.field.lastName" /> <span className="text-red-700">*</span>
                   </label>
-                  <input
+                  <input id="auth-lastName"
                     type="text"
                     value={registerForm.lastName}
                     onChange={(event) => updateRegisterField('lastName', event.target.value)}
@@ -366,10 +366,10 @@ export default function AuthPage() {
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="mb-2 block text-base font-semibold text-slate-900">
-                    <T id="auth.field.city" /> <span className="text-red-500">*</span>
+                  <label htmlFor="auth-city" className="mb-2 block text-base font-semibold text-slate-900">
+                    <T id="auth.field.city" /> <span className="text-red-700">*</span>
                   </label>
-                  <input
+                  <input id="auth-city"
                     type="text"
                     value={registerForm.city}
                     onChange={(event) => updateRegisterField('city', event.target.value)}
@@ -379,10 +379,10 @@ export default function AuthPage() {
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="mb-2 block text-base font-semibold text-slate-900">
-                    <T id="auth.field.password" /> <span className="text-red-500">*</span>
+                  <label htmlFor="auth-password-2" className="mb-2 block text-base font-semibold text-slate-900">
+                    <T id="auth.field.password" /> <span className="text-red-700">*</span>
                   </label>
-                  <PasswordInput
+                  <PasswordInput id="auth-password-2"
                     value={registerForm.password}
                     onChange={(event) => updateRegisterField('password', event.target.value)}
                     placeholder={t('auth.field.passwordNewPlaceholder')}
@@ -394,12 +394,12 @@ export default function AuthPage() {
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="mb-2 block text-base font-semibold text-slate-900">
-                    <T id="auth.field.email" /> <span className="text-red-500">*</span>
+                  <label htmlFor="auth-email" className="mb-2 block text-base font-semibold text-slate-900">
+                    <T id="auth.field.email" /> <span className="text-red-700">*</span>
                   </label>
                   <div className="relative">
                     <Mail className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-                    <input
+                    <input id="auth-email"
                       type="email"
                       value={registerForm.email}
                       onChange={(event) => updateRegisterField('email', event.target.value)}
@@ -412,12 +412,12 @@ export default function AuthPage() {
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="mb-2 block text-base font-semibold text-slate-900">
+                  <label htmlFor="auth-phone" className="mb-2 block text-base font-semibold text-slate-900">
                     <T id="auth.field.phone" /> <span className="font-normal text-slate-500"><T id="auth.field.phoneOptional" /></span>
                   </label>
                   <div className="relative">
                     <Phone className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-                    <input
+                    <input id="auth-phone"
                       type="tel"
                       value={registerForm.phone}
                       onChange={(event) => updateRegisterField('phone', event.target.value)}

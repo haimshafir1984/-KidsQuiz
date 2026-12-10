@@ -559,3 +559,43 @@
   outline-style: solid;
   background-color: rgb(253 230 138 / 0.35);
 }
+
+/* ---------- נגישות: המחלקות נוספות לתגית html מתפריט הנגישות (utils/accessibility.js). מחוץ ל-@layer כדי ש-Tailwind לא יסיר אותן ---------- */
+.skip-link {
+  position: absolute;
+  top: -10rem;
+  right: 0.75rem;
+  z-index: 60;
+  border-radius: 0.5rem;
+  background: #1e3a8a;
+  padding: 0.75rem 1.25rem;
+  font-weight: 700;
+  color: #fff;
+}
+.skip-link:focus { top: 0.75rem; }
+#main-content:focus { outline: none; box-shadow: none; }
+
+html.a11y-text-115 { font-size: 122%; }
+html.a11y-text-130 { font-size: 138%; }
+html.a11y-text-150 { font-size: 159%; }
+
+/* filter על שורש הדף לא מזיז רכיבים צפים (fixed) */
+html.a11y-grayscale { filter: grayscale(1); }
+
+html.a11y-contrast body { background: #fff; color: #000; }
+html.a11y-contrast :is(.text-slate-400, .text-slate-500, .text-slate-600, .text-slate-700, .text-slate-800, .text-gray-400, .text-gray-500, .text-gray-600) { color: #000 !important; }
+html.a11y-contrast :is(.edu-card, .edu-card-quiz, .input-field, .btn-secondary, .btn-muted) { border: 2px solid #000 !important; }
+html.a11y-contrast :is(input, textarea)::placeholder { color: #333; }
+html.a11y-contrast .btn-primary { background: #0b2a7a !important; }
+html.a11y-contrast :focus-visible { outline: 3px solid #000 !important; outline-offset: 2px; }
+
+html.a11y-links a { text-decoration: underline !important; text-underline-offset: 3px; outline: 2px dashed currentColor; outline-offset: 2px; }
+
+html.a11y-font body, html.a11y-font body * { font-family: Arial, 'Helvetica Neue', sans-serif !important; letter-spacing: 0.02em; }
+
+html.a11y-motion *, html.a11y-motion *::before, html.a11y-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}

@@ -257,8 +257,16 @@ npm run license:generate -- --customerName="שם הלקוח"
 
 - `window.desktopAPI` (נחשף דרך `preload.cjs`) קיים רק בגרסת הדסקטופ; `runtime.js` בודק את קיומו.
 - הרישיון (`license.json`) נחתם ב-HMAC ונבדק ב-`electron/main.cjs`; תוקף ברירת מחדל 180 יום מהפעלה ראשונה.
-- **הורדה אחת:** עמוד ההורדה מוריד את ההתקנה ואת `kidsquiz-license.json` (`GET /api/offline-license`, `server/src/routes/license.js`: למנוי בתוקף, עד סוף המנוי). כשאין רישיון תקף התוכנה לוקחת אותו לבד מתיקיית ההורדות. הבדיקה ב-`electron/license.cjs`; סדר השדות בשרת ובתוכנה חייב להיות זהה, וגם `KQ_LICENSE_SECRET` (ברירת המחדל משותפת, ולא להגדיר אותו בשרת בלבד). `license:generate` נשאר לרישיון ידני.
+- **קובץ התקנה אחד עם רישיון:** `GET /api/offline-installer` (`server/src/routes/license.js`, למנוי בתוקף, עד סוף המנוי) מושך את ההתקנה מ-`offline-latest` (או `OFFLINE_INSTALLER_URL`) ומוסיף בסופה 1000 בתים עם הרישיון. `electron/installer.nsh` מעתיק אותם ל-`installer-license.txt`, והתוכנה קוראת אותם (`electron/license.cjs`; גם קובץ רישיון בתיקיית ההורדות עדיין עובד). אורך הנספח, סדר השדות ו-`KQ_LICENSE_SECRET` חייבים להתאים בין השרת לתוכנה. אם תתווסף חתימת קוד, הנספח ישבור אותה. `license:generate` נשאר לרישיון ידני.
 - אבטחה: CSP מוגדר ב-`index.html`, וחלון ה-Electron חוסם פתיחת חלונות חדשים וניווט לכתובות חיצוניות (`setWindowOpenHandler` + `will-navigate`).
+
+---
+
+## נגישות
+
+- תפריט נגישות צף בכל מסך (`components/shared/AccessibilityMenu.jsx`, `utils/accessibility.js`): גודל טקסט, ניגודיות, גווני אפור, הדגשת קישורים, גופן קריא ועצירת אנימציות. נשמר ב-`kq_accessibility`; הסגנונות בסוף `index.css` (מחוץ ל-`@layer`). קישור דילוג לתוכן: `SkipLink.jsx`. טקסטים `access.*`.
+- כל שדה חדש חייב תווית מקושרת (`htmlFor`/`id`) או `aria-label`.
+- הצהרת הנגישות ב-`legalDefaults.js` היא ברירת מחדל בלבד; נוסח שנשמר בניהול גובר. עמודי הנחיתה הסטטיים בלי התפריט.
 
 ---
 
