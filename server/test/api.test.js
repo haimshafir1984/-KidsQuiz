@@ -1820,12 +1820,14 @@ describe('התקנת אופליין עם רישיון', () => {
     assert.equal(desktop.readInstallerLicense(folder), null)
     writeFileSync(join(folder, 'installer-license.txt'), file.subarray(-1000))
     const license = desktop.readInstallerLicense(folder)
-    assert.equal(desktop.validateLicense(license).valid, true)
-    assert.equal(desktop.validateLicense({ ...license, endDate: '2999-01-01' }).reason, 'invalid_signature')
+    // השרת בבדיקות חותם בלי מפתח פרטי, ולכן בודקים מול המצב בלי מפתח ציבורי (בלי תלות במה שכתוב בקוד)
+    const legacy = { publicKey: '' }
+    assert.equal(desktop.validateLicense(license, legacy).valid, true)
+    assert.equal(desktop.validateLicense({ ...license, endDate: '2999-01-01' }, legacy).reason, 'invalid_signature')
 
     // קובץ רישיון בתיקייה עדיין נמצא (רישיון ידני)
     writeFileSync(join(folder, 'kidsquiz-license (1).json'), JSON.stringify(license))
-    assert.equal(desktop.findDownloadedLicense(folder).signature, license.signature)
+    assert.equal(desktop.findDownloadedLicense(folder, legacy).signature, license.signature)
     rmSync(folder, { recursive: true, force: true })
   })
 })

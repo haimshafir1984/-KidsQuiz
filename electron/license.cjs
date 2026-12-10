@@ -186,7 +186,7 @@ function validateLicense(license, options = {}) {
 }
 
 // מחפש בתיקייה (תיקיית ההורדות) רישיון תקף, ומחזיר את זה שתוקפו הרחוק ביותר, או null
-function findDownloadedLicense(folder) {
+function findDownloadedLicense(folder, options = {}) {
   let names
   try {
     names = fs.readdirSync(folder)
@@ -196,7 +196,7 @@ function findDownloadedLicense(folder) {
   const found = names
     .filter(name => DOWNLOADED_NAME.test(name))
     .map(name => readJsonFile(path.join(folder, name)))
-    .filter(license => license && validateLicense(license).valid)
+    .filter(license => license && validateLicense(license, options).valid)
     .map(license => ({ license, until: new Date(license.endDate || license.activation?.expiresAt || 0).getTime() || 0 }))
     .sort((a, b) => b.until - a.until)
   return found[0]?.license || null
