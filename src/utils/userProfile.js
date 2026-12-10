@@ -1,5 +1,5 @@
 export function isProfileComplete(user) {
-  return Boolean(user?.firstName?.trim() && user?.lastName?.trim() && user?.city?.trim())
+  return Boolean(user?.firstName?.trim() && user?.lastName?.trim())
 }
 
 export function getUserDisplayName(user) {

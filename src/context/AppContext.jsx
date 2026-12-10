@@ -585,7 +585,7 @@ export function AppProvider({ children }) {
     }
 
     if (!isProfileComplete(nextUser)) {
-      return { error: 'יש למלא שם, שם משפחה ועיר מגורים.' }
+      return { error: 'יש למלא שם פרטי ושם משפחה.' }
     }
 
     serverSaveUser(nextUser)

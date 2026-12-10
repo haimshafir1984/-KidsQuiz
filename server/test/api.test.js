@@ -116,7 +116,9 @@ describe('הרשמה והתחברות', () => {
     const c = client()
     assert.equal((await c.call('POST', '/api/auth/register', student({ email: 'x1@example.com', password: '123' }))).status, 400)
     assert.equal((await c.call('POST', '/api/auth/register', student({ email: 'not-an-email' }))).status, 400)
-    assert.equal((await c.call('POST', '/api/auth/register', student({ email: 'x2@example.com', city: '' }))).status, 400)
+    assert.equal((await c.call('POST', '/api/auth/register', student({ email: 'x2@example.com', lastName: '' }))).status, 400)
+    // עיר אינה חובה
+    assert.equal((await client().call('POST', '/api/auth/register', student({ email: 'nocity@example.com', firstName: 'בלי', city: '' }))).status, 200)
   })
 
   test('התחברות בשם משתמש או במייל, וסיסמה שגויה', async () => {

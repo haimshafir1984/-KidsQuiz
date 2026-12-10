@@ -149,7 +149,6 @@ export default function AuthPage() {
     const requiredFields = [
       registerForm.firstName,
       registerForm.lastName,
-      registerForm.city,
       registerForm.password,
       registerForm.email,
     ]
@@ -367,7 +366,7 @@ export default function AuthPage() {
 
                 <div className="sm:col-span-2">
                   <label htmlFor="auth-city" className="mb-2 block text-base font-semibold text-slate-900">
-                    <T id="auth.field.city" /> <span className="text-red-700">*</span>
+                    <T id="auth.field.city" /> <span className="font-normal text-slate-600"><T id="auth.field.phoneOptional" /></span>
                   </label>
                   <input id="auth-city"
                     type="text"

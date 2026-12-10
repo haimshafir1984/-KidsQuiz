@@ -13,7 +13,7 @@ import { buildChangedMail, buildResetMail, createResetToken, findValidReset } fr
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MIN_PASSWORD = 6
 const MAX_PASSWORD = 200
-export const TERMS_VERSION = '2026-12'
+export const TERMS_VERSION = '2026-12.2'
 const clean = value => (typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '')
 
 // ללא הבדל בהודעה בין "משתמש לא קיים" ל"סיסמה שגויה", כדי לא לחשוף אילו משתמשים קיימים
@@ -36,7 +36,7 @@ export default async function authRoutes(app) {
     if (!(await app.verifyTurnstile(body.turnstileToken, clientIp(request)))) {
       return reply.code(400).send({ error: 'אימות האבטחה נכשל, נסו שוב' })
     }
-    if (!firstName || !lastName || !city) return reply.code(400).send({ error: 'יש למלא שם פרטי, שם משפחה ועיר' })
+    if (!firstName || !lastName) return reply.code(400).send({ error: 'יש למלא שם פרטי ושם משפחה' })
     if (!EMAIL_PATTERN.test(email)) return reply.code(400).send({ error: 'כתובת המייל אינה תקינה' })
     if (password.length < MIN_PASSWORD) return reply.code(400).send({ error: `הסיסמה צריכה להכיל לפחות ${MIN_PASSWORD} תווים` })
     if (password.length > MAX_PASSWORD) return reply.code(400).send({ error: 'הסיסמה ארוכה מדי' })
@@ -117,7 +117,7 @@ export default async function authRoutes(app) {
     const firstName = clean(body.firstName)
     const lastName = clean(body.lastName)
     const city = clean(body.city)
-    if (!firstName || !lastName || !city) return reply.code(400).send({ error: 'יש למלא שם, שם משפחה ועיר מגורים.' })
+    if (!firstName || !lastName) return reply.code(400).send({ error: 'יש למלא שם פרטי ושם משפחה.' })
     const { rows } = await pool.query(
       `UPDATE users SET first_name = $2, last_name = $3, city = $4, phone = $5, birth_date = $6
        WHERE id = $1 RETURNING *`,
