@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { isDesktopRuntime } from '../utils/runtime'
 import { usePageMeta } from '../utils/usePageMeta'
 import { legalBlocks, LEGAL_PAGE_LABELS } from '../utils/legalContent'
@@ -14,6 +15,12 @@ function LegalPage({ pageKey }) {
   const page = shown?.pages[pageKey]
   const title = page?.title || LEGAL_PAGE_LABELS[pageKey]
   usePageMeta({ title: `${title} | טוב לדעת`, index: Boolean(shown && !shown.draft) })
+  // קישור מהתחתית לסעיף (למשל /terms#ביטול-הרשמה): גוללים אליו אחרי שהנוסח נטען
+  const { hash } = useLocation()
+  const loaded = Boolean(shown)
+  useEffect(() => {
+    if (hash && loaded) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView?.()
+  }, [hash, loaded, pageKey])
 
   return (
     <article className="edu-card mx-auto my-6 max-w-3xl text-right">
@@ -26,7 +33,7 @@ function LegalPage({ pageKey }) {
       <div className="mt-4 space-y-4 text-lg leading-8 text-slate-700">
         {!shown && <p>טוען...</p>}
         {shown && legalBlocks(page.body, shown).map((block, index) => (block.heading
-          ? <h2 key={index} className="pt-2 text-xl font-bold text-slate-950">{block.text}</h2>
+          ? <h2 key={index} id={block.text.replace(/\s+/g, '-')} className="pt-2 text-xl font-bold text-slate-950">{block.text}</h2>
           : <p key={index} className="whitespace-pre-line">{block.text}</p>))}
       </div>
       <div className="mt-6">
@@ -64,6 +71,8 @@ export function LegalFooter() {
       <nav aria-label="מידע משפטי" className="flex flex-wrap justify-center gap-x-6 gap-y-2">
         <Link to="/terms" className="underline hover:text-slate-900">תנאי שימוש</Link>
         <Link to="/privacy" className="underline hover:text-slate-900">מדיניות פרטיות</Link>
+        <Link to="/terms#ביטול-הרשמה" className="underline hover:text-slate-900">ביטול הרשמה</Link>
+        <Link to="/terms#תמיכה-טכנית" className="underline hover:text-slate-900">תמיכה ויצירת קשר</Link>
         <Link to="/accessibility" className="underline hover:text-slate-900">הצהרת נגישות</Link>
       </nav>
       <SiteCredit />

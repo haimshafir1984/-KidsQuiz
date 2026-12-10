@@ -13,7 +13,7 @@ import { buildChangedMail, buildResetMail, createResetToken, findValidReset } fr
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MIN_PASSWORD = 6
 const MAX_PASSWORD = 200
-export const TERMS_VERSION = '2026-11'
+export const TERMS_VERSION = '2026-12'
 const clean = value => (typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '')
 
 // ללא הבדל בהודעה בין "משתמש לא קיים" ל"סיסמה שגויה", כדי לא לחשוף אילו משתמשים קיימים

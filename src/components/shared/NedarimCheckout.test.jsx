@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import NedarimCheckout, { installmentOptions, NEDARIM_ORIGIN } from './NedarimCheckout'
 import { api } from '../../utils/api'
+import { MemoryRouter } from 'react-router-dom'
 
 vi.mock('../../utils/api', () => ({ api: { get: vi.fn(), post: vi.fn() } }))
 
@@ -10,8 +11,9 @@ const plans = [{ id: 'p1', name: 'חודשיים', priceAgorot: 12000, durationD
 async function openFrame() {
   api.post.mockResolvedValue({ ok: true, data: { paymentId: 'pay-1', transactionId: '555', key: 'k1' } })
   const onPaid = vi.fn()
-  render(<NedarimCheckout plans={plans} onPaid={onPaid} />)
+  render(<NedarimCheckout plans={plans} onPaid={onPaid} />, { wrapper: MemoryRouter })
   fireEvent.change(screen.getByRole('combobox'), { target: { value: '3' } })
+  fireEvent.click(screen.getByRole('checkbox'))
   fireEvent.click(screen.getByRole('button', { name: 'המשך לתשלום' }))
   const frame = await screen.findByTitle('טופס תשלום של נדרים פלוס')
   const posted = vi.spyOn(frame.contentWindow, 'postMessage').mockImplementation(() => {})
@@ -30,6 +32,13 @@ describe('תשלום בנדרים פלוס', () => {
     expect(installmentOptions({ priceAgorot: 12000, maxInstallments: 3 })).toEqual([1, 2, 3])
     expect(installmentOptions({ priceAgorot: 1000, maxInstallments: 12 })).toEqual([1, 2])
     expect(installmentOptions({ priceAgorot: 12000 })).toEqual([1])
+  })
+
+  test('בלי אישור הרוכש לא נפתחת עסקה', () => {
+    render(<NedarimCheckout plans={plans} />, { wrapper: MemoryRouter })
+    fireEvent.click(screen.getByRole('button', { name: 'המשך לתשלום' }))
+    expect(api.post).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert').textContent).toContain('יש לסמן את האישור')
   })
 
   test('נשלחים לשרת המסלול ומספר התשלומים בלבד, והעסקה נשלחת רק לטופס של נדרים', async () => {

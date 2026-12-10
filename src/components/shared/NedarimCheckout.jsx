@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../../utils/api'
 import { formatAgorot } from '../../utils/money'
 import { useT } from '../../context/TextsContext'
@@ -26,6 +27,7 @@ export default function NedarimCheckout({ plans, onPaid }) {
   const [phase, setPhase] = useState('choose') // choose | pay | waiting | pending | done
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [consent, setConsent] = useState(false)
   const [height, setHeight] = useState(420)
   const frameRef = useRef(null)
   const onPaidRef = useRef(onPaid)
@@ -84,6 +86,7 @@ export default function NedarimCheckout({ plans, onPaid }) {
   async function handleStart(event) {
     event.preventDefault()
     if (!plan || busy) return
+    if (!consent) return setError(t('renew.pay.consentError'))
     setBusy(true)
     setError(null)
     const response = await api.post('/billing/orders', { planId: plan.id, installments })
@@ -120,6 +123,16 @@ export default function NedarimCheckout({ plans, onPaid }) {
               </select>
             </label>
           )}
+
+          <label className="flex items-start gap-3 text-base leading-7 text-slate-800">
+            <input type="checkbox" checked={consent} onChange={event => { setConsent(event.target.checked); setError(null) }} className="mt-1.5 h-5 w-5 shrink-0" />
+            <span>
+              <T
+                id="renew.pay.consent"
+                values={{ terms: <Link to="/terms" target="_blank" className="font-semibold text-blue-700 underline"><T id="auth.terms.link" /></Link> }}
+              />
+            </span>
+          </label>
 
           <button type="submit" disabled={busy} className="btn-primary w-full py-3.5 text-lg disabled:opacity-50 sm:w-auto">
             <T id={busy ? 'renew.pay.opening' : 'renew.pay.continue'} />
