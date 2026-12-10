@@ -4,6 +4,7 @@
 import { requireAdmin } from '../guards.js'
 import { hashPassword, verifyPassword } from '../password.js'
 import { UUID_PATTERN } from '../validators.js'
+import { clientIp } from '../limiter.js'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export const MIN_ADMIN_PASSWORD = 10
@@ -19,17 +20,18 @@ export async function adminAccountRoutes(app) {
   async function rejectBadPassword(request, reply) {
     const password = typeof request.body?.currentPassword === 'string' ? request.body.currentPassword : ''
     const key = `admin-confirm:${request.user.id}`
-    if (app.loginLimiter.isBlocked(request.ip, key)) {
+    const ip = clientIp(request)
+    if (app.loginLimiter.isBlocked(ip, key)) {
       reply.code(429).send({ error: 'יותר מדי ניסיונות כושלים. נסו שוב בעוד כמה דקות' })
       return true
     }
     if (!password || password.length > MAX_PASSWORD || !(await verifyPassword(password, request.user.password_hash))) {
-      app.loginLimiter.recordFailure(request.ip, key)
+      app.loginLimiter.recordFailure(ip, key)
       // 400 ולא 401, כדי שהאתר לא יתייחס לזה כניתוק
       reply.code(400).send({ error: 'הסיסמה שלך שגויה' })
       return true
     }
-    app.loginLimiter.recordSuccess(request.ip, key)
+    app.loginLimiter.recordSuccess(ip, key)
     return false
   }
 

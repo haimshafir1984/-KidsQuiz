@@ -1690,6 +1690,23 @@ describe('הגבלת ניסיונות', () => {
   })
 })
 
+describe('הגנה על חשבונות מנהל', () => {
+  test('אי אפשר לאפס סיסמה או לחסום מנהל ממסך המשתמשים, וסיסמת מנהל ארוכה יותר', async () => {
+    const admin = client()
+    await admin.call('POST', '/api/auth/login', { identifier: 'admin@example.com', password: 'admin-pass-123' })
+    const { id } = (await admin.call('GET', '/api/auth/me')).body.user
+    assert.equal((await admin.call('PATCH', `/api/admin/users/${id}`, { newPassword: 'another-pass-123' })).status, 403)
+    const second = (await admin.call('POST', '/api/admin/admins', { currentPassword: 'admin-pass-123', email: 'second-admin@example.com', firstName: 'שני', password: 'second-pass-123' }))
+    assert.equal(second.status, 200)
+    const other = (await admin.call('GET', '/api/admin/users')).body.users.find(user => user.email === 'second-admin@example.com')
+    for (const change of [{ newPassword: 'another-pass-123' }, { disabled: true }]) {
+      assert.equal((await admin.call('PATCH', `/api/admin/users/${other.id}`, change)).status, 403, JSON.stringify(change))
+    }
+    const short = await admin.call('POST', '/api/auth/change-password', { currentPassword: 'admin-pass-123', newPassword: 'short-12' })
+    assert.equal(short.status, 400)
+  })
+})
+
 describe('בריאות', () => {
   test('health', async () => {
     const res = await app.inject({ method: 'GET', url: '/api/health' })
@@ -1744,6 +1761,41 @@ describe('מנהלים ודפים משפטיים', () => {
 })
 
 describe('התקנת אופליין עם רישיון', () => {
+  test('עם מפתח פרטי: רק רישיון שהשרת חתם עובר, והסוד הישן לא מתקבל', async () => {
+    const { generateKeyPairSync } = await import('node:crypto')
+    const { buildOfflineLicense, buildTrailer, fetchInstaller } = await import('../src/routes/license.js')
+    const desktop = createRequire(import.meta.url)('../../electron/license.cjs')
+    const { publicKey, privateKey } = generateKeyPairSync('ed25519', {
+      publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    })
+    const user = { id: 'u1', role: 'student', first_name: 'א'.repeat(80), last_name: 'ב', subscription_status: 'active', subscription_until: new Date(Date.now() + 86400000 * 30) }
+    const oldStyle = buildOfflineLicense(user)
+    process.env.LICENSE_PRIVATE_KEY = Buffer.from(privateKey).toString('base64')
+    try {
+      const license = buildOfflineLicense(user)
+      assert.equal(desktop.validateLicense(license, { publicKey }).valid, true)
+      assert.equal(desktop.validateLicense({ ...license, endDate: '2999-01-01' }, { publicKey }).reason, 'invalid_signature')
+      assert.equal(desktop.validateLicense(oldStyle, { publicKey }).reason, 'invalid_signature')
+      assert.equal(buildTrailer(license).length, 1000)
+    } finally {
+      delete process.env.LICENSE_PRIVATE_KEY
+    }
+
+    // מאגר פרטי: קודם מאתרים את הקובץ ב-API, ואז מורידים אותו עם האסימון
+    const calls = []
+    process.env.GITHUB_RELEASE_TOKEN = 'test-token'
+    try {
+      await fetchInstaller(async (url, options) => {
+        calls.push([url, options.headers.Authorization])
+        return Response.json({ assets: [{ name: 'KidsQuizOfflineSetup.exe', url: 'https://api.github.com/asset/1' }] })
+      })
+    } finally {
+      delete process.env.GITHUB_RELEASE_TOKEN
+    }
+    assert.equal(calls[1][0], 'https://api.github.com/asset/1')
+    assert.equal(calls[1][1], 'Bearer test-token')
+  })
+
   test('רק למחובר, והתוכנה קוראת את הרישיון מסוף הקובץ', async () => {
     assert.equal((await client().call('GET', '/api/offline-installer')).status, 401)
 

@@ -1,3 +1,4 @@
+import { csvCell } from '../utils/csv'
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowDownWideNarrow, ArrowUpWideNarrow, ChevronLeft, ChevronRight, Download, Search, Users, BarChart3, ShieldCheck } from 'lucide-react'
 import { checkSubscription } from '../utils/db'
@@ -21,11 +22,6 @@ const COLUMNS = [
   { key: 'testsCount', label: 'מבחנים' },
   { key: 'average', label: 'ממוצע ציונים' },
 ]
-
-function csvCell(value) {
-  const text = String(value ?? '').replace(/"/g, '""')
-  return `"${text}"`
-}
 
 const PAGE_SIZE = 12
 

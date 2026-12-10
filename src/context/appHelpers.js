@@ -1,7 +1,7 @@
 // עזרים טהורים של AppContext (נרמול שאלות ונושאים, מיון, זמני מבחן, ריצה בקבוצות). הופרדו מהקומפוננטה לקריאות ולבדיקה.
 import { GENERAL_EXAM_SUBJECT } from '../data/learningTracks'
 import { normalizeSubjectName } from '../data/subjectCatalog'
-import { normalizeImportedQuestionStructure } from '../data/seedQuestions'
+import { normalizeImportedQuestionStructure } from '../utils/normalizeQuestions'
 
 export const GENERAL_EXAM_QUESTION_COUNT = 20
 export const GENERAL_EXAM_TIME_LIMIT_SECONDS = 20 * 60

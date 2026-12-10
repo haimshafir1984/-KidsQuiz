@@ -2,6 +2,7 @@
 const path = require('node:path')
 const fs = require('node:fs')
 const crypto = require('node:crypto')
+const PUBLIC_KEY = require('./licensePublicKey.cjs')
 
 const LICENSE_SECRET = process.env.KQ_LICENSE_SECRET || 'kidsquiz-offline-license-secret'
 const DEFAULT_DURATION_DAYS = 180
@@ -49,8 +50,15 @@ function normalizeSignedPayload(license) {
   }
 }
 
-function createLicenseSignature(payload) {
-  return crypto.createHmac('sha256', LICENSE_SECRET).update(JSON.stringify(payload)).digest('hex')
+// עם מפתח ציבורי: חתימת Ed25519 שרק השרת יכול ליצור. בלעדיו: הסוד המשותף הישן
+function isSignatureValid(payload, signature, publicKey) {
+  const text = JSON.stringify(payload)
+  if (!publicKey) return signature === crypto.createHmac('sha256', LICENSE_SECRET).update(text).digest('hex')
+  try {
+    return crypto.verify(null, Buffer.from(text), publicKey, Buffer.from(String(signature || ''), 'base64'))
+  } catch {
+    return false
+  }
 }
 
 function isActivationLicense(license) {
@@ -79,15 +87,14 @@ function persistLicenseCopies(license, persistPaths = []) {
 }
 
 function validateLicense(license, options = {}) {
-  const { persistPaths = [], userDataPath = '' } = options
+  const { persistPaths = [], userDataPath = '', publicKey = PUBLIC_KEY } = options
 
   if (!license) {
     return { valid: false, reason: 'missing', message: 'לא נמצא קובץ רישיון מקומי.' }
   }
 
   const payload = normalizeSignedPayload(license)
-  const expectedSignature = createLicenseSignature(payload)
-  if (license.signature !== expectedSignature) {
+  if (!isSignatureValid(payload, license.signature, publicKey)) {
     return { valid: false, reason: 'invalid_signature', message: 'חתימת הרישיון אינה תקינה.' }
   }
 

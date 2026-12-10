@@ -1,5 +1,7 @@
 ﻿import { mkdir, writeFile } from 'node:fs/promises'
-import { dirname, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import crypto from 'node:crypto'
 
 const LICENSE_SECRET = process.env.KQ_LICENSE_SECRET || 'kidsquiz-offline-license-secret'
@@ -11,8 +13,14 @@ function getArg(name, fallback = '') {
   return match ? match.slice(prefix.length) : fallback
 }
 
+// אם נוצרו מפתחות (create-license-keys.mjs) חותמים במפתח הפרטי, אחרת בסוד המשותף הישן
 function createSignature(payload) {
-  return crypto.createHmac('sha256', LICENSE_SECRET).update(JSON.stringify(payload)).digest('hex')
+  const text = JSON.stringify(payload)
+  const privatePath = join(homedir(), 'kidsquiz-license-private-key.txt')
+  const encoded = process.env.LICENSE_PRIVATE_KEY || (existsSync(privatePath) ? readFileSync(privatePath, 'utf8') : '')
+  if (!encoded) return crypto.createHmac('sha256', LICENSE_SECRET).update(text).digest('hex')
+  const key = crypto.createPrivateKey(Buffer.from(encoded.trim(), 'base64').toString('utf8'))
+  return crypto.sign(null, Buffer.from(text), key).toString('base64')
 }
 
 function createLicenseId() {

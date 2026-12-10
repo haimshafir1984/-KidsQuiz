@@ -1,7 +1,7 @@
 # שרת ה-API. בונים עם ההקשר (context) של שורש המאגר, כי סקריפט ייבוא השאלות קורא את src/data:
 #   docker build -f server/Dockerfile .
 # ב-Dokploy: Dockerfile Path = server/Dockerfile, Build Context = .
-FROM node:20-alpine
+FROM node:22-alpine
 ENV NODE_ENV=production
 WORKDIR /app
 # קובצי src/data הם ESM, ולכן צריך package.json של שורש עם type=module

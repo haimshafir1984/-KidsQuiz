@@ -4,6 +4,7 @@ import {
   clearSessionCookie, createSession, destroyOtherSessions, destroySession, publicUser, setSessionCookie,
 } from '../auth.js'
 import { requireAccount } from '../guards.js'
+import { MIN_ADMIN_PASSWORD } from './admins.js'
 import { readSubscriptionSettings } from '../subscriptionSettings.js'
 import { clientIp } from '../limiter.js'
 import { deleteUserAccount, exportUserData } from '../userData.js'
@@ -136,7 +137,8 @@ export default async function authRoutes(app) {
       app.loginLimiter.recordFailure(ip, limiterKey)
       return reply.code(403).send({ error: 'הסיסמה הנוכחית שגויה' })
     }
-    if (next.length < MIN_PASSWORD) return reply.code(400).send({ error: `הסיסמה החדשה צריכה להכיל לפחות ${MIN_PASSWORD} תווים` })
+    const minLength = request.user.role === 'admin' ? MIN_ADMIN_PASSWORD : MIN_PASSWORD
+    if (next.length < minLength) return reply.code(400).send({ error: `הסיסמה החדשה צריכה להכיל לפחות ${minLength} תווים` })
     if (next.length > MAX_PASSWORD) return reply.code(400).send({ error: 'הסיסמה ארוכה מדי' })
     await pool.query('UPDATE users SET password_hash = $2 WHERE id = $1', [request.user.id, await hashPassword(next)])
     await destroyOtherSessions(pool, request.user.id, request.cookies?.[config.cookieName])
@@ -180,6 +182,10 @@ export default async function authRoutes(app) {
     if (password.length > MAX_PASSWORD) return reply.code(400).send({ error: 'הסיסמה ארוכה מדי' })
     const found = await findValidReset(pool, request.body?.token)
     if (!found) return reply.code(400).send({ error: 'הקישור כבר לא תקף. אפשר לבקש קישור חדש' })
+    const target = await pool.query('SELECT role FROM users WHERE id = $1', [found.id])
+    if (target.rows[0]?.role === 'admin' && password.length < MIN_ADMIN_PASSWORD) {
+      return reply.code(400).send({ error: `סיסמה למנהל צריכה להכיל לפחות ${MIN_ADMIN_PASSWORD} תווים` })
+    }
 
     const passwordHash = await hashPassword(password)
     // בתנאי שהאסימון עוד לא נוצל: שתי בקשות במקביל לא יצליחו שתיהן

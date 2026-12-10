@@ -452,13 +452,13 @@ export function AppProvider({ children }) {
     return () => { cancelled = true }
   }, [])
 
-  // אם השרת לא ענה, ההתנסות מוצגת מהשאלות שבקוד כדי שעמוד הפתיחה לא יישאר ריק
+  // באתר המקוון ההתנסות והמספרים מגיעים רק מהשרת: מאגר השאלות לא נכלל בבנייה (scripts/vite-strip-questions.js)
   const demoQuestions = useMemo(() => (
-    remoteDemoQuestions ?? pickDemoQuestions(API_ENABLED ? seedQuestions : questions, siteSettings.demoQuestionIds)
+    API_ENABLED ? (remoteDemoQuestions ?? []) : pickDemoQuestions(questions, siteSettings.demoQuestionIds)
   ), [remoteDemoQuestions, questions, siteSettings])
 
   const contentStats = useMemo(() => (
-    remoteStats ?? countContent(API_ENABLED ? seedQuestions : questions, siteSettings.hiddenGrades)
+    API_ENABLED ? remoteStats : countContent(questions, siteSettings.hiddenGrades)
   ), [remoteStats, questions, siteSettings])
 
   const visibleGrades = useMemo(() => GRADES.filter(grade => !siteSettings.hiddenGrades.includes(grade.value)), [siteSettings])

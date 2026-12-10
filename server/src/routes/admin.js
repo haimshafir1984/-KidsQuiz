@@ -192,6 +192,15 @@ export default async function adminRoutes(app) {
   // חסימה/שחרור של משתמש, ועדכון מנוי ידני (נקודת החיבור לתשלום)
   app.patch('/users/:id', async (request, reply) => {
     const body = request.body || {}
+    // סיסמה וחסימה של מנהל לא משתנות מכאן: אחרת מחשב מנהל פתוח מאפשר להשתלט על חשבון מנהל אחר.
+    // מנהל משנה את הסיסמה שלו באזור האישי, והרשאה מסירים במסך המנהלים (עם סיסמה)
+    const selfBlock = request.params.id === request.user.id && body.newPassword === undefined
+    if (!selfBlock && (body.newPassword !== undefined || body.disabled !== undefined)) {
+      const target = await pool.query('SELECT role FROM users WHERE id = $1', [request.params.id])
+      if (target.rows[0]?.role === 'admin') {
+        return reply.code(403).send({ error: 'אי אפשר לאפס סיסמה או לחסום חשבון מנהל מכאן' })
+      }
+    }
     const updates = []
     const values = [request.params.id]
     if (typeof body.disabled === 'boolean') { values.push(body.disabled); updates.push(`disabled = $${values.length}`) }
