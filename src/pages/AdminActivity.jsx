@@ -13,6 +13,7 @@ const ACTION_LABELS = {
   restore: 'שחזור',
   export: 'ייצוא נתונים',
   reset_password: 'איפוס סיסמה',
+  retention: 'מחיקת נתוני למידה (90 יום מתום המנוי)',
   record_payment: 'רישום תשלום',
   cancel_payment: 'ביטול רישום תשלום',
   online_payment: 'תשלום מקוון',

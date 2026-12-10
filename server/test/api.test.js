@@ -17,6 +17,7 @@ import { verifyTurnstileToken } from '../src/turnstile.js'
 import ExcelJS from 'exceljs'
 import { confirmPayment, createPendingPayment, nextSubscription } from '../src/billing.js'
 import { resetTestDatabase, resolveTestDatabase } from './testDatabase.js'
+import { purgeOldLearningData } from '../src/retention.js'
 
 // נבדק לפני כל חיבור: רק kidsquiz_test במחשב המקומי
 const TEST_DB = resolveTestDatabase(process.env)
@@ -1706,6 +1707,57 @@ describe('הגנה על חשבונות מנהל', () => {
     }
     const short = await admin.call('POST', '/api/auth/change-password', { currentPassword: 'admin-pass-123', newPassword: 'short-12' })
     assert.equal(short.status, 400)
+  })
+})
+
+describe('מחיקת נתוני למידה אחרי תום המנוי', () => {
+  const DAY = 86400000
+  const ago = days => new Date(Date.now() - days * DAY)
+
+  // תלמידה עם תוצאה והתקדמות. dataAge = לפני כמה ימים נשמרו
+  async function seed(name, { status = 'active', until = null, since = ago(1000), role = 'student', dataAge = 200 }) {
+    const { rows } = await pool.query(
+      `INSERT INTO users (username, password_hash, role, subscription_status, subscription_until, subscription_date)
+       VALUES ($1, 'x', $2, $3, $4, $5) RETURNING id`,
+      [`retention-${name}`, role, status, until, since],
+    )
+    const { id } = rows[0]
+    await pool.query("INSERT INTO results (user_id, data, created_at) VALUES ($1, '{}', $2)", [id, ago(dataAge)])
+    await pool.query("INSERT INTO progress (user_id, key, data, updated_at) VALUES ($1, 'k', '{}', $2)", [id, ago(dataAge)])
+    return id
+  }
+
+  const count = async id => (await pool.query(
+    'SELECT (SELECT count(*) FROM results WHERE user_id = $1) + (SELECT count(*) FROM progress WHERE user_id = $1) AS n', [id],
+  )).rows[0].n
+
+  test('נמחק רק אחרי 90 יום מתום המנוי, והחשבון נשאר', async () => {
+    const removed = {
+      ended: await seed('ended', { until: ago(91) }),
+      oldTrial: await seed('old-trial', { status: 'trial' }),
+    }
+    const kept = {
+      recentlyEnded: await seed('recent', { until: ago(89) }),
+      active: await seed('active', { until: new Date(Date.now() + 30 * DAY) }),
+      unlimited: await seed('unlimited', {}),
+      expiredUnknownDate: await seed('unknown', { status: 'expired' }),
+      admin: await seed('admin', { role: 'admin', until: ago(500) }),
+      // תאריך סיום שהוזן בטעות בעבר: תרגול מהזמן האחרון לא נמחק
+      recentData: await seed('recent-data', { until: ago(500), dataAge: 5 }),
+    }
+
+    assert.equal(await purgeOldLearningData(pool), 2)
+
+    for (const [name, id] of Object.entries(removed)) assert.equal(Number(await count(id)), 0, name)
+    for (const [name, id] of Object.entries(kept)) assert.equal(Number(await count(id)), 2, name)
+    const user = await pool.query('SELECT 1 FROM users WHERE id = $1', [removed.ended])
+    assert.equal(user.rowCount, 1)
+    const log = await pool.query("SELECT after FROM audit_log WHERE action = 'retention' AND entity_id = $1", [removed.ended])
+    assert.deepEqual(log.rows[0].after, { results: 1, progress: 1 })
+    // הרצה חוזרת לא עושה כלום
+    assert.equal(await purgeOldLearningData(pool), 0)
+
+    await pool.query("DELETE FROM users WHERE username LIKE 'retention-%'")
   })
 })
 
