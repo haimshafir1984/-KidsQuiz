@@ -3,13 +3,14 @@ import { LEGAL_DEFAULTS } from '../data/legalDefaults'
 import { legalBlocks, normalizeLegal, validateLegal } from './legalContent'
 
 describe('דפים משפטיים', () => {
-  test('ברירת המחדל תקינה כטיוטה', () => {
+  test('ברירת המחדל תקינה', () => {
     expect(validateLegal(LEGAL_DEFAULTS).content).toEqual(LEGAL_DEFAULTS)
   })
 
   test('אי אפשר לסמן כסופי כשנשארו פרטים להשלמה', () => {
-    expect(validateLegal({ ...LEGAL_DEFAULTS, draft: false }).error).toContain('סוגריים')
-    expect(validateLegal({ ...LEGAL_DEFAULTS, draft: false, operator: 'עמותה', contact: 'a@b.co' }).content.draft).toBe(false)
+    const unfinished = { ...LEGAL_DEFAULTS, draft: false, operator: '[שם המפעיל]' }
+    expect(validateLegal(unfinished).error).toContain('סוגריים')
+    expect(validateLegal({ ...unfinished, draft: true }).content.draft).toBe(true)
   })
 
   test('כותרות, פסקאות והצבת שם המפעיל', () => {

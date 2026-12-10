@@ -106,7 +106,7 @@ KidsQuiz/
 | `/profile`                 | ProfilePage            | מחובר                              |
 | `/offline-download`       | OfflineDownloadPage    | מחובר + מנוי בתוקף (במצב שרת)      |
 | `/renew`                   | RenewPage              | מחובר שהמנוי שלו לא בתוקף (במצב שרת) |
-| `/terms` `/privacy` `/accessibility` | LegalPages     | ציבורי (טיוטה)                     |
+| `/terms` `/privacy` `/accessibility` | LegalPages     | ציבורי                             |
 | `/forgot-password` `/reset-password` | ForgotPasswordPage / ResetPasswordPage | ציבורי (שחזור סיסמה במייל, `noindex`) |
 | `/age`                     | AgeSelectPage          | מחובר + פרופיל מלא + מצב עבודה נבחר |
 | `/subject`                 | SubjectSelectPage      | כנ"ל                               |
@@ -266,7 +266,7 @@ npm run license:generate -- --customerName="שם הלקוח"
 
 - תפריט נגישות צף בכל מסך (`components/shared/AccessibilityMenu.jsx`, `utils/accessibility.js`): גודל טקסט, ניגודיות, גווני אפור, הדגשת קישורים, גופן קריא ועצירת אנימציות. נשמר ב-`kq_accessibility`; הסגנונות בסוף `index.css` (מחוץ ל-`@layer`). קישור דילוג לתוכן: `SkipLink.jsx`. טקסטים `access.*`.
 - כל שדה חדש חייב תווית מקושרת (`htmlFor`/`id`) או `aria-label`.
-- הצהרת הנגישות ב-`legalDefaults.js` היא ברירת מחדל בלבד; נוסח שנשמר בניהול גובר. עמודי הנחיתה הסטטיים בלי התפריט.
+- התנאים ב-`legalDefaults.js` נכתבו לפי הערות בעלת האתר (10.12.2026) ומסומנים כנוסח סופי. הצהרת הנגישות שם היא ברירת מחדל בלבד; נוסח שנשמר בניהול גובר. עמודי הנחיתה הסטטיים בלי התפריט.
 
 ---
 

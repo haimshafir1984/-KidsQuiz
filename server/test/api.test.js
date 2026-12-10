@@ -1749,14 +1749,14 @@ describe('מנהלים ודפים משפטיים', () => {
   test('דפים משפטיים: קריאה ציבורית, עריכה למנהל והחזרה למקור', async () => {
     const admin = await login('admin@example.com', 'admin-pass-123')
     const { content } = (await client().call('GET', '/api/legal')).body
-    assert.equal(content.draft, true)
+    assert.equal(content.draft, false)
     assert.equal((await client().call('PUT', '/api/admin/legal', content)).status, 401)
-    assert.equal((await admin.call('PUT', '/api/admin/legal', { ...content, draft: false })).status, 400)
+    assert.equal((await admin.call('PUT', '/api/admin/legal', { ...content, operator: '[שם המפעיל]' })).status, 400)
     const next = { ...content, draft: false, operator: 'מפעיל לבדיקה', contact: 'help@example.com' }
     assert.equal((await admin.call('PUT', '/api/admin/legal', next)).status, 200)
     assert.equal((await client().call('GET', '/api/legal')).body.content.operator, 'מפעיל לבדיקה')
     assert.equal((await admin.call('DELETE', '/api/admin/legal')).status, 200)
-    assert.equal((await client().call('GET', '/api/legal')).body.content.draft, true)
+    assert.equal((await client().call('GET', '/api/legal')).body.content.operator, content.operator)
   })
 })
 
