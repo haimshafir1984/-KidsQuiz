@@ -30,7 +30,7 @@ describe('תיקוני ההגהה', () => {
   test('הסבב השני מתחיל מהנוסח שאחרי הסבב הראשון, ומוחל על מי שכבר קיבל את הראשון', () => {
     const afterFirst = contentFixesRound2.updates.map(original)
     const rounds = pendingRounds('proofreading-1')
-    expect(rounds.map(round => round.version)).toEqual(['proofreading-2', 'proofreading-3'])
+    expect(rounds.map(round => round.version)).toEqual(['proofreading-2', 'proofreading-3', 'proofreading-4'])
     expect(applyContentRounds(afterFirst, rounds.slice(0, 1)).updated).toHaveLength(contentFixesRound2.updates.length)
     expect(pendingRounds(null)).toHaveLength(CONTENT_ROUNDS.length)
     expect(pendingRounds(CONTENT_FIXES_VERSION)).toHaveLength(0)
@@ -55,10 +55,16 @@ describe('תיקוני ההגהה', () => {
     expect(evaluateQuestionAnswer(adam, 'דברי הימים')).toBe(true)
     expect(evaluateQuestionAnswer(adam, 'בראשית')).toBe(false)
     expect(evaluateQuestionAnswer(adam, 'חומש בראשית')).toBe(false)
-    // ארבע השאלות שמחכות להבהרה לא השתנו
-    ;[1, 5, 8, 10].forEach(n => expect(byId.get(`jw-new-whereWritten-${n}`).text).toMatch(/^באיזה ספר או חיבור/))
     expect(evaluateQuestionAnswer(byId.get('tanakh-new-where-4'), 'בתמנת חרס')).toBe(true)
     expect(byId.get('sh-new-special-3').correct_answer[0]).toBe('בשבת שלפני ראש חודש ניסן')
+  })
+
+  test('סבב רביעי: "איפה זה כתוב" בנוסח הלקוחה, ובלי קו נטוי בהר הכרמל', () => {
+    ;[1, 5, 8].forEach(n => expect(byId.get(`jw-new-whereWritten-${n}`).text).toMatch(/^איזה ספר מתחיל במילים "/))
+    // "ותשר דבורה" באמצע ספר שופטים, ולכן לא נוסחה כ"מתחיל במילים" עד להחלטה
+    expect(byId.get('jw-new-whereWritten-10').text).toMatch(/^באיזה ספר או חיבור/)
+    expect(evaluateQuestionAnswer(byId.get('jw-new-whereWritten-1'), 'רש"י')).toBe(true)
+    expect(byId.get('jw-new-place-3').correct_answer).toEqual(['אליהו ונביאי הבעל. הורדת אש מהשמים'])
   })
 
   test('סבב שני: נוסח השבתות קוצר, והתשובות שנוספו מתקבלות', () => {
