@@ -9,6 +9,11 @@ function getLicensePath() {
   return path.join(app.getPath('userData'), 'license.json')
 }
 
+// המועד המאוחר ביותר שנראה במחשב (ר' license.cjs, החזרת שעון)
+function getClockPath() {
+  return path.join(app.getPath('userData'), 'clock.json')
+}
+
 function readLicenseFile() {
   const licensePath = getLicensePath()
   if (!fs.existsSync(licensePath)) return null
@@ -17,7 +22,7 @@ function readLicenseFile() {
 
 function getLicenseStatus() {
   const licensePath = getLicensePath()
-  const options = { persistPaths: [licensePath], userDataPath: app.getPath('userData') }
+  const options = { persistPaths: [licensePath], userDataPath: app.getPath('userData'), clockPath: getClockPath() }
   let status = validateLicense(readLicenseFile(), options)
   // אין רישיון תקף: לוקחים לבד את זה שהגיע בתוך קובץ ההתקנה (גם אחרי חידוש מנוי),
   // ואם אין, קובץ רישיון שנשמר בתיקיית ההורדות
@@ -63,7 +68,7 @@ async function importLicenseFromDialog() {
   }
 
   writeJsonFile(localPath, license)
-  const validation = validateLicense(readJsonFile(localPath), { persistPaths: [localPath, sourcePath], userDataPath: app.getPath('userData') })
+  const validation = validateLicense(readJsonFile(localPath), { persistPaths: [localPath, sourcePath], userDataPath: app.getPath('userData'), clockPath: getClockPath() })
 
   return {
     canceled: false,

@@ -80,6 +80,21 @@ function calculateDaysLeft(endDate) {
   return Math.max(0, Math.ceil(diffMs / 86400000))
 }
 
+// רישיון לפי תאריכים: זוכרים את המועד המאוחר ביותר שהמחשב הראה, כדי שהחזרת השעון לא תפתח אותו מחדש.
+// הרישום נשמר בנפרד מהרישיון, כי רישיון אפשר לטעון שוב מקובץ ההתקנה. רישיון חדש יותר מהאתר
+// (תאריך התחלה מאוחר מכל מה שנראה) מאפס את הרישום, כדי ששעון שהיה מקדים בטעות לא ינעל לתמיד
+function isClockRolledBack(clockPath, startTime) {
+  if (!clockPath) return false
+  const state = readJsonFile(clockPath) || {}
+  const lastSeen = Number(state.lastSeenAt) || 0
+  const licenseStart = Number(state.licenseStart) || 0
+  const now = Date.now()
+  const renewed = startTime > licenseStart && now >= startTime
+  if (!renewed && now + CLOCK_SKEW_TOLERANCE_MS < lastSeen) return true
+  writeJsonFile(clockPath, { lastSeenAt: renewed ? now : Math.max(lastSeen, now), licenseStart: Math.max(licenseStart, renewed ? startTime : 0) })
+  return false
+}
+
 function persistLicenseCopies(license, persistPaths = []) {
   persistPaths.forEach(filePath => {
     if (filePath) writeJsonFile(filePath, license)
@@ -87,7 +102,7 @@ function persistLicenseCopies(license, persistPaths = []) {
 }
 
 function validateLicense(license, options = {}) {
-  const { persistPaths = [], userDataPath = '', publicKey = PUBLIC_KEY } = options
+  const { persistPaths = [], userDataPath = '', publicKey = PUBLIC_KEY, clockPath = '' } = options
 
   if (!license) {
     return { valid: false, reason: 'missing', message: 'לא נמצא קובץ רישיון מקומי.' }
@@ -164,6 +179,10 @@ function validateLicense(license, options = {}) {
 
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
     return { valid: false, reason: 'invalid_dates', message: 'תאריכי הרישיון אינם תקינים.' }
+  }
+
+  if (isClockRolledBack(clockPath, start.getTime())) {
+    return { valid: false, reason: 'clock_rollback', message: 'שעון המחשב הוזז אחורה. יש לתקן את התאריך במחשב. אם התאריך נכון, מורידים את התוכנה מחדש מהאתר.' }
   }
 
   if (now < start) {

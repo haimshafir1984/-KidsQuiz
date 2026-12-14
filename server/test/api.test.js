@@ -1971,6 +1971,51 @@ describe('התקנת אופליין עם רישיון', () => {
     assert.equal(calls[1][1], 'Bearer test-token')
   })
 
+  test('החזרת שעון המחשב אחורה נועלת, גם אחרי טעינה מחדש של אותו רישיון', async () => {
+    const { generateKeyPairSync, sign } = await import('node:crypto')
+    const desktop = createRequire(import.meta.url)('../../electron/license.cjs')
+    const { publicKey, privateKey } = generateKeyPairSync('ed25519', {
+      publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    })
+    const DAY = 86400000
+    const start = Date.now()
+    const licenseFrom = (from, days) => {
+      const payload = {
+        customerName: 'בדיקה', customerId: 'u1', startDate: new Date(start + from * DAY).toISOString(),
+        endDate: new Date(start + (from + days) * DAY).toISOString(), seats: 1, notes: '',
+      }
+      return { ...payload, signature: sign(null, Buffer.from(JSON.stringify(payload)), privateKey).toString('base64') }
+    }
+    const folder = mkdtempSync(join(tmpdir(), 'kq-clock-'))
+    const clockPath = join(folder, 'clock.json')
+    const RealDate = Date
+    // מריץ את הבדיקה כאילו התאריך במחשב הוא day ימים מהיום
+    const check = (day, license) => {
+      const now = start + day * DAY
+      globalThis.Date = class extends RealDate {
+        constructor(...args) { super(...(args.length ? args : [now])) }
+        static now() { return now }
+      }
+      try { return desktop.validateLicense(license, { publicKey, clockPath }).reason } finally { globalThis.Date = RealDate }
+    }
+    const license = licenseFrom(-1, 60)
+
+    assert.equal(check(10, license), 'ok')
+    assert.equal(check(10 - 5 / 1440, license), 'ok') // תיקון שעון קטן לא נועל
+    assert.equal(check(2, license), 'clock_rollback')
+    assert.equal(check(61, license), 'expired')
+    assert.equal(check(2, license), 'clock_rollback') // אחרי שהתוכנה ראתה שהרישיון פג
+    assert.equal(check(2, { ...license }), 'clock_rollback') // אותו רישיון שנטען שוב מקובץ ההתקנה
+    // שעון שהיה מקדים בטעות: רישיון חדש מהאתר פותח מחדש, והישן לא
+    assert.equal(check(5, licenseFrom(4, 30)), 'ok')
+    assert.equal(check(5, licenseFrom(4, 30)), 'ok')
+    assert.equal(check(3, licenseFrom(-1, 60)), 'clock_rollback')
+    // קובץ פגום לא נועל
+    writeFileSync(clockPath, 'xx')
+    assert.equal(check(5, license), 'ok')
+    rmSync(folder, { recursive: true, force: true })
+  })
+
   test('רק למחובר, והתוכנה קוראת את הרישיון מסוף הקובץ', async () => {
     assert.equal((await client().call('GET', '/api/offline-installer')).status, 401)
 

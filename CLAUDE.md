@@ -258,6 +258,7 @@ npm run license:generate -- --customerName="שם הלקוח"
 - `window.desktopAPI` (נחשף דרך `preload.cjs`) קיים רק בגרסת הדסקטופ; `runtime.js` בודק את קיומו.
 - הרישיון (`license.json`) נחתם ב-HMAC ונבדק ב-`electron/main.cjs`; תוקף ברירת מחדל 180 יום מהפעלה ראשונה.
 - **קובץ התקנה אחד עם רישיון:** `GET /api/offline-installer` (`server/src/routes/license.js`, למנוי בתוקף, עד סוף המנוי) מושך את ההתקנה מ-`offline-latest` (או `OFFLINE_INSTALLER_URL`) ומוסיף בסופה 1000 בתים עם הרישיון. `electron/installer.nsh` מעתיק אותם ל-`installer-license.txt`, והתוכנה קוראת אותם (`electron/license.cjs`; גם קובץ רישיון בתיקיית ההורדות עדיין עובד). אורך הנספח, סדר השדות ו-`KQ_LICENSE_SECRET` חייבים להתאים בין השרת לתוכנה. אם תתווסף חתימת קוד, הנספח ישבור אותה. `license:generate` נשאר לרישיון ידני.
+- **החזרת שעון:** ברישיון מהאתר התוכנה שומרת ב-`clock.json` (תיקיית הנתונים) את המועד המאוחר ביותר שראתה, וננעלת כשהשעון חוזר ממנו אחורה ביותר מ-10 דקות. רישיון שנחתם מאוחר יותר (הורדה מחדש) מאפס. מחיקת תיקיית הנתונים עוקפת את זה, וגם אין נעילה למחשב מסוים.
 - אבטחה: CSP מוגדר ב-`index.html`, וחלון ה-Electron חוסם פתיחת חלונות חדשים וניווט לכתובות חיצוניות (`setWindowOpenHandler` + `will-navigate`).
 
 ---
