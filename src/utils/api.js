@@ -9,7 +9,7 @@ export const API_ENABLED = import.meta.env.VITE_USE_API === 'true'
 const BASE = (import.meta.env.VITE_API_BASE || '/api').replace(/\/$/, '')
 export const SUBSCRIPTION_EXPIRED_EVENT = 'kq:subscription-expired'
 
-const NETWORK_ERROR = 'אין חיבור לשרת. בדקו את החיבור לאינטרנט ונסו שוב.'
+const NETWORK_ERROR = 'אין חיבור לשרת. בדקו את החיבור לרשת ונסו שוב.'
 
 // מחזיר תמיד { ok, status, data, error } ולעולם לא זורק, כדי שהמסכים יטפלו בשגיאה בצורה אחידה
 async function request(method, path, body) {

@@ -1,36 +1,21 @@
-﻿import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
-import { checkSubscription, SUBSCRIPTION_DAYS } from '../utils/db'
 import { isDesktopRuntime } from '../utils/runtime'
+import T from '../components/shared/T'
 
+// השאלה שאחרי ההרשמה או הכניסה: באתר (און-ליין) או בתוכנה במחשב (אוף-ליין)
 const MODES = [
-  {
-    value: 'online',
-    emoji: '🌐',
-    label: 'עבודה אונליין',
-    desc: 'לומדים דרך האינטרנט, וההתקדמות נשמרת לכם.',
-    details: 'מתאים לרוב המשתמשים.',
-    tone: 'bg-sky-50 text-sky-600',
-    hover: 'hover:border-sky-300 hover:bg-sky-50/70',
-  },
-  {
-    value: 'offline',
-    emoji: '💾',
-    label: 'תוכנה במחשב, בלי אינטרנט',
-    desc: 'מתקינים תוכנה על מחשב Windows ולומדים גם בלי חיבור לאינטרנט.',
-    details: 'ההתקדמות נשמרת על המחשב עצמו.',
-    tone: 'bg-amber-50 text-amber-600',
-    hover: 'hover:border-amber-300 hover:bg-amber-50/70',
-  },
+  { value: 'online', emoji: '🌐', tone: 'bg-sky-50 text-sky-600', hover: 'hover:border-sky-300 hover:bg-sky-50/70' },
+  { value: 'offline', emoji: '💾', tone: 'bg-amber-50 text-amber-600', hover: 'hover:border-amber-300 hover:bg-amber-50/70' },
 ]
 
 export default function ModePage() {
-  const { user, setMode } = useApp()
+  const { user, setMode, subscriptionBlocked } = useApp()
   const navigate = useNavigate()
-
-  const { daysLeft } = checkSubscription(user)
-  const daysLeftDisplay = user?.role === 'admin' ? null : daysLeft
   const desktop = isDesktopRuntime()
+
+  // מי שאין לה עדיין גישה משלמת קודם, ואז חוזרת לכאן
+  if (subscriptionBlocked) return <Navigate to="/renew" replace />
 
   function handleMode(mode) {
     setMode(mode)
@@ -46,24 +31,11 @@ export default function ModePage() {
   return (
     <div className="page-shell min-h-[72vh] justify-center">
       <section className="page-hero">
-        <div className="mb-4 inline-flex rounded-full bg-white/80 px-4 py-2 text-sm font-semibold text-blue-700 shadow-sm ring-1 ring-slate-100">
-          בחירת צורת עבודה
-        </div>
-        <h1 className="section-title">איך נעדיף ללמוד?</h1>
-        <p className="section-subtitle mt-3">
-          רוב המשתמשים בוחרים באפשרות הראשונה.
-        </p>
-
-        {daysLeftDisplay !== null && (
-          <div className={`mt-5 inline-flex rounded-full px-4 py-2 text-sm font-semibold ${
-            daysLeft > 30
-              ? 'bg-emerald-50 text-emerald-700'
-              : daysLeft > 7
-                ? 'bg-amber-50 text-amber-700'
-                : 'bg-red-50 text-red-700'
-          }`}>
-            נותרו {daysLeft} ימים מתוך {SUBSCRIPTION_DAYS} לתקופת המנוי
-          </div>
+        <h1 className="section-title"><T id="mode.title" /></h1>
+        {user?.username && (
+          <p className="section-subtitle mt-3">
+            <T id="mode.username" values={{ username: <strong>{user.username}</strong> }} />
+          </p>
         )}
       </section>
 
@@ -74,17 +46,11 @@ export default function ModePage() {
             onClick={() => handleMode(mode.value)}
             className={`edu-card border-2 text-right transition-all duration-200 hover:-translate-y-1 hover:shadow-xl ${mode.hover}`}
           >
-            <div className={`mb-4 flex h-16 w-16 items-center justify-center rounded-2xl text-4xl ${mode.tone}`}>
+            <div aria-hidden="true" className={`mb-4 flex h-16 w-16 items-center justify-center rounded-2xl text-4xl ${mode.tone}`}>
               {mode.emoji}
             </div>
-            <div className="mb-2 text-2xl font-bold text-slate-950">{mode.label}</div>
-            <p className="mb-3 text-base leading-7 text-slate-600">{mode.desc}</p>
-            <p className="text-sm leading-6 text-slate-600">{mode.details}</p>
-            {mode.value === 'offline' && !desktop && (
-              <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 p-3 text-sm font-semibold text-amber-700">
-                בחירה זו תעביר אתכם להורדת התוכנה למחשב.
-              </div>
-            )}
+            <div className="mb-2 text-2xl font-bold text-slate-950"><T id={`mode.${mode.value}.title`} /></div>
+            <p className="text-lg leading-8 text-slate-700"><T id={`mode.${mode.value}.text`} /></p>
           </button>
         ))}
       </section>

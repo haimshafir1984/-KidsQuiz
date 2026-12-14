@@ -10,6 +10,7 @@ import { LANDING_TEXTS } from './landingPages.js'
 export const SCREEN_LABELS = {
   welcome: 'עמוד פתיחה',
   auth: 'כניסה והרשמה',
+  mode: 'בחירת דרך השימוש',
   reset: 'שחזור סיסמה',
   header: 'סרגל עליון',
   age: 'בחירת קטגוריה',
@@ -178,6 +179,16 @@ export const TEXTS = {
   'header.logoutMobile': 'יציאה מהמערכת',
 
   // בחירת קטגוריה
+  'auth.shared.text': 'כבר יש חשבון עם המייל הזה. אם זה החשבון שלך, עברי ל״כניסה״. אם זו תלמידה נוספת (למשל אחות תאומה), אפשר לפתוח לה חשבון משלה.',
+  'auth.shared.button': 'לפתוח חשבון נוסף עם המייל הזה',
+
+  'mode.title': 'באיזו דרך תרצי להשתמש במערכת?',
+  'mode.username': 'שם המשתמש שלך לכניסה: {username}',
+  'mode.online.title': 'במצב און-ליין',
+  'mode.online.text': 'לומדים כאן באתר, וההתקדמות נשמרת לך.',
+  'mode.offline.title': 'במצב אוף-ליין, ללא חיבור לרשת',
+  'mode.offline.text': 'מורידים תוכנה למחשב Windows, ולומדים בלי חיבור לרשת.',
+
   'age.badge': 'שלב 1: בחירת קטגוריה',
   'age.title': 'מה נרצה לתרגל היום?',
   'age.subtitle': 'לחצו על אחד הכרטיסים כדי להתחיל.',
@@ -185,8 +196,8 @@ export const TEXTS = {
   'age.resume.progress': 'נענו {done} מתוך {total} שאלות',
   'age.resume.button': 'להמשיך מאיפה שעצרתי',
   'age.resume.all': 'כל התרגולים הפתוחים ({count})',
-  'age.offline.question': 'אין אצלכם אינטרנט במחשב?',
-  'age.offline.button': 'הורדת התוכנה למחשב (עובדת ללא אינטרנט)',
+  'age.offline.question': 'אין אצלכם רשת במחשב?',
+  'age.offline.button': 'הורדת התוכנה למחשב (עובדת ללא רשת)',
 
   // בחירת נושא
   'subject.title': 'איזה נושא נתרגל?',

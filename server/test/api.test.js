@@ -104,13 +104,58 @@ describe('הרשמה והתחברות', () => {
     assert.ok(!rows[0].password_hash.includes('secret123'))
   })
 
-  test('מייל כפול נדחה, ושם זהה מקבל מספר סידורי', async () => {
+  test('מייל קיים דורש אישור מפורש, ושם זהה מקבל מספר סידורי', async () => {
     const c = client()
     const dup = await c.call('POST', '/api/auth/register', student({ firstName: 'אחרת' }))
     assert.equal(dup.status, 409)
+    assert.equal(dup.body.emailExists, true)
     const sameName = await c.call('POST', '/api/auth/register', student({ email: 'dana2@example.com' }))
     assert.equal(sameName.status, 200)
     assert.equal(sameName.body.user.username, 'דנה כהן 2')
+  })
+
+  test('תאומות עם אותו מייל: כל אחת נכנסת לחשבון שלה לפי הסיסמה', async () => {
+    const first = student({ email: 'twins@example.com', firstName: 'רחל', password: 'rachel123' })
+    const second = student({ email: 'twins@example.com', firstName: 'לאה', password: 'leah1234' })
+    assert.equal((await client().call('POST', '/api/auth/register', first)).status, 200)
+    assert.equal((await client().call('POST', '/api/auth/register', { ...second, anotherAccount: true })).status, 200)
+    const login = password => client().call('POST', '/api/auth/login', { identifier: 'Twins@example.com', password })
+    assert.equal((await login('rachel123')).body.user.firstName, 'רחל')
+    assert.equal((await login('leah1234')).body.user.firstName, 'לאה')
+    assert.equal((await login('wrong-pass')).status, 401)
+  })
+
+  test('אותו מייל ואותה סיסמה: מתבקשים להיכנס בשם המשתמש', async () => {
+    const make = firstName => client().call('POST', '/api/auth/register',
+      student({ email: 'same-pass@example.com', firstName, anotherAccount: true }))
+    await make('נועה')
+    await make('תמר')
+    const byEmail = await client().call('POST', '/api/auth/login', { identifier: 'same-pass@example.com', password: 'secret123' })
+    assert.equal(byEmail.status, 409)
+    assert.match(byEmail.body.error, /נועה כהן/)
+    assert.match(byEmail.body.error, /תמר כהן/)
+    const byName = await client().call('POST', '/api/auth/login', { identifier: 'תמר כהן', password: 'secret123' })
+    assert.equal(byName.body.user.firstName, 'תמר')
+  })
+
+  test('שחזור סיסמה למייל משותף: מייל נפרד לכל חשבון, עם שם המשתמש', async () => {
+    mail.sent.length = 0
+    await client().call('POST', '/api/auth/forgot-password', { email: 'twins@example.com' })
+    await new Promise(resolve => setTimeout(resolve, 50))
+    assert.equal(mail.sent.length, 2)
+    const all = mail.sent.map(message => message.text).join('\n')
+    assert.match(all, /רחל כהן/)
+    assert.match(all, /לאה כהן/)
+    mail.sent.length = 0
+  })
+
+  test('הוספת מנהל לפי מייל שמשותף לכמה חשבונות נדחית, כדי לא להעלות את החשבון הלא נכון', async () => {
+    const admin = client()
+    await admin.call('POST', '/api/auth/login', { identifier: 'admin@example.com', password: 'admin-pass-123' })
+    const res = await admin.call('POST', '/api/admin/admins', { email: 'twins@example.com', currentPassword: 'admin-pass-123', promote: true })
+    assert.equal(res.status, 409)
+    const { rows } = await pool.query(`SELECT count(*)::int AS n FROM users WHERE email = 'twins@example.com' AND role = 'admin'`)
+    assert.equal(rows[0].n, 0)
   })
 
   test('ולידציה: סיסמה קצרה, מייל לא תקין, שדות חסרים', async () => {

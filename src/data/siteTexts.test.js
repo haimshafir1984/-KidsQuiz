@@ -47,7 +47,7 @@ describe('מאגר הטקסטים הניתנים לעריכה', () => {
   })
 
   test('נוסחים מרכזיים זהים לטקסט שהיה במסכים', () => {
-    expect(TEXTS['age.offline.question']).toBe('אין אצלכם אינטרנט במחשב?')
+    expect(TEXTS['age.offline.question']).toBe('אין אצלכם רשת במחשב?')
     expect(TEXTS['header.nav.home']).toBe('דף הבית')
     expect(TEXTS['auth.submit.register']).toBe('יצירת חשבון והתחלה')
   })

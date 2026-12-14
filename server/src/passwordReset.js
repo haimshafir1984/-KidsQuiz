@@ -33,12 +33,14 @@ function wrap(body) {
   return `<div dir="rtl" style="font-family:Arial,sans-serif;font-size:17px;line-height:1.7;color:#0f172a;text-align:right">${body}</div>`
 }
 
-export function buildResetMail({ firstName, link }) {
+export function buildResetMail({ firstName, username, link }) {
+  const account = username ? `\nהקישור הוא לחשבון של שם המשתמש: ${username}` : ''
   const name = firstName ? `שלום ${firstName},` : 'שלום,'
-  const text = `${name}\n\nקיבלנו בקשה לאיפוס הסיסמה באתר "טוב לדעת".\nלבחירת סיסמה חדשה לחצו על הקישור (תקף ל-${RESET_MINUTES} דקות):\n${link}\n\nאם לא ביקשתם לאפס את הסיסמה, אפשר להתעלם מהמייל. הסיסמה הקיימת לא תשתנה.`
+  const text = `${name}\n\nקיבלנו בקשה לאיפוס הסיסמה באתר "טוב לדעת".${account}\nלבחירת סיסמה חדשה לחצו על הקישור (תקף ל-${RESET_MINUTES} דקות):\n${link}\n\nאם לא ביקשתם לאפס את הסיסמה, אפשר להתעלם מהמייל. הסיסמה הקיימת לא תשתנה.`
   const html = wrap(`
     <p>${escapeHtml(name)}</p>
     <p>קיבלנו בקשה לאיפוס הסיסמה באתר "טוב לדעת".</p>
+    ${username ? `<p>הקישור הוא לחשבון של שם המשתמש: <strong>${escapeHtml(username)}</strong></p>` : ''}
     <p><a href="${escapeHtml(link)}" style="display:inline-block;background:#1d4ed8;color:#ffffff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold">בחירת סיסמה חדשה</a></p>
     <p style="font-size:15px;color:#475569">הקישור תקף ל-${RESET_MINUTES} דקות. אם הכפתור לא נפתח, אפשר להעתיק את הכתובת לדפדפן:<br><span dir="ltr">${escapeHtml(link)}</span></p>
     <p style="font-size:15px;color:#475569">אם לא ביקשתם לאפס את הסיסמה, אפשר להתעלם מהמייל. הסיסמה הקיימת לא תשתנה.</p>`)

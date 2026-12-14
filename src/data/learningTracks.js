@@ -19,7 +19,7 @@ export const GRADES = [
     value: 'grade-8',
     label: 'הכנה למבחני כניסה לסמינר',
     shortLabel: 'ח׳',
-    description: 'מסלול יסודי-מתקדם עם תרגול שפה, חשיבה, יהדות וכישורי למידה.',
+    description: 'מסלול מתקדם עם תרגול שפה, חשיבה, יהדות וכישורי למידה.',
     emoji: '📘',
     tone: 'bg-emerald-50 text-emerald-600',
     hover: 'hover:border-emerald-300',

@@ -41,6 +41,8 @@ export default function AuthPage() {
   const [termsAccepted, setTermsAccepted] = useState(false)
   const [turnstileToken, setTurnstileToken] = useState('')
   const [turnstileReset, setTurnstileReset] = useState(0)
+  // המייל כבר רשום: מציעים לפתוח חשבון נוסף (תאומות, אחיות)
+  const [emailExists, setEmailExists] = useState(false)
   const handleTurnstileToken = useCallback(token => setTurnstileToken(token), [])
   const [registerForm, setRegisterForm] = useState({
     firstName: '',
@@ -69,6 +71,7 @@ export default function AuthPage() {
 
   function resetForm() {
     setError('')
+    setEmailExists(false)
     setShowExpired(false)
     setLoginIdentifier('')
     setPassword('')
@@ -90,28 +93,35 @@ export default function AuthPage() {
   }
 
   function updateRegisterField(field, value) {
+    if (field === 'email') setEmailExists(false)
     setRegisterForm((current) => ({
       ...current,
       [field]: value,
     }))
   }
 
-  // אין יותר שלב ביניים של בחירת מצב עבודה: באתר עובדים אונליין, ובתוכנה המקומית עובדים מקומית
+  // באתר שואלים באיזו דרך להשתמש במערכת. בתוכנה המקומית, ובקישורי ההדגמה, ממשיכים ישר
   function goToLearning() {
-    setMode(desktop ? 'offline' : 'online')
-
     if (startTarget) {
+      setMode(desktop ? 'offline' : 'online')
       chooseGrade(startTarget.grade)
       chooseSubject(startTarget.subject)
       navigate('/track')
       return
     }
 
-    navigate('/age')
+    if (desktop) {
+      setMode('offline')
+      navigate('/age')
+      return
+    }
+
+    navigate('/mode')
   }
 
-  async function handleSubmit(event) {
+  async function handleSubmit(event, anotherAccount = false) {
     event.preventDefault()
+    setEmailExists(false)
     setError('')
     setShowExpired(false)
 
@@ -133,6 +143,7 @@ export default function AuthPage() {
 
       const loggedUser = result.user
       if (loggedUser?.role === 'admin') {
+        setMode(desktop ? 'offline' : 'online')
         navigate('/admin')
         return
       }
@@ -189,12 +200,14 @@ export default function AuthPage() {
       email: registerForm.email,
       acceptTerms: termsAccepted,
       turnstileToken,
+      anotherAccount,
     })
 
     setSubmitting(false)
 
     if (result.error) {
-      setError(result.error)
+      if (result.emailExists) setEmailExists(true)
+      else setError(result.error)
       // אסימון Turnstile תקף לשימוש אחד בלבד
       setTurnstileToken('')
       setTurnstileReset(previous => previous + 1)
@@ -460,6 +473,20 @@ export default function AuthPage() {
             {error ? (
               <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-right text-base font-semibold text-red-700">
                 {error}
+              </div>
+            ) : null}
+
+            {emailExists ? (
+              <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-right text-base leading-7 text-amber-900">
+                <p className="font-semibold"><T id="auth.shared.text" /></p>
+                <button
+                  type="button"
+                  onClick={event => handleSubmit(event, true)}
+                  disabled={submitting || Boolean(API_ENABLED && TURNSTILE_SITE_KEY && !turnstileToken)}
+                  className="btn-secondary mt-3 w-full disabled:opacity-60"
+                >
+                  <T id="auth.shared.button" />
+                </button>
               </div>
             ) : null}
 

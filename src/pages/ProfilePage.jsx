@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { BarChart3, BookOpenCheck, Clock3, MapPin, Phone, Save, UserCircle2 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
+import { API_ENABLED } from '../utils/api'
 import T from '../components/shared/T'
 import { useT } from '../context/TextsContext'
 import { getActivityLabel, getGradeConfig } from '../data/learningTracks'
@@ -91,7 +92,7 @@ export default function ProfilePage() {
 
     setMessage(t('profile.saved'))
     if (wasIncomplete) {
-      if (!mode) setMode('online')
+      if (!mode && !API_ENABLED) setMode('online')
       navigate('/age')
     }
   }

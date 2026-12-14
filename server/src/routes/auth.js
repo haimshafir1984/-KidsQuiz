@@ -13,6 +13,9 @@ import { buildChangedMail, buildResetMail, createResetToken, findValidReset } fr
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MIN_PASSWORD = 6
 const MAX_PASSWORD = 200
+// מייל אחד יכול לשמש כמה חשבונות (תאומות, אחיות). התקרה מגבילה את מספר אימותי הסיסמה בכניסה
+const MAX_ACCOUNTS_PER_EMAIL = 20
+const DUMMY_HASH = 'scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=='
 export const TERMS_VERSION = '2026-12.2'
 const clean = value => (typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '')
 
@@ -41,8 +44,14 @@ export default async function authRoutes(app) {
     if (password.length < MIN_PASSWORD) return reply.code(400).send({ error: `הסיסמה צריכה להכיל לפחות ${MIN_PASSWORD} תווים` })
     if (password.length > MAX_PASSWORD) return reply.code(400).send({ error: 'הסיסמה ארוכה מדי' })
 
+    // חשבון נוסף עם אותו מייל נפתח רק באישור מפורש, כדי שמי ששכחה שנרשמה לא תפתח בטעות חשבון כפול
     const existing = await pool.query('SELECT 1 FROM users WHERE lower(email) = $1', [email])
-    if (existing.rowCount > 0) return reply.code(409).send({ error: 'כבר קיים חשבון עם כתובת המייל הזו' })
+    if (existing.rowCount >= MAX_ACCOUNTS_PER_EMAIL) {
+      return reply.code(409).send({ error: 'יש כבר הרבה חשבונות עם כתובת המייל הזו. אפשר לפנות למנהל המערכת' })
+    }
+    if (existing.rowCount > 0 && body.anotherAccount !== true) {
+      return reply.code(409).send({ error: 'כבר קיים חשבון עם כתובת המייל הזו', emailExists: true })
+    }
 
     // שם משתמש אוטומטי מהשם המלא (השרת קובע אותו ולא הלקוח, כדי שלא ינחשו כתובת מייל של אחר).
     // כשיש כמה תלמידים עם אותו שם מתווסף מספר סידורי
@@ -65,7 +74,6 @@ export default async function authRoutes(app) {
         return { success: true, user: publicUser(user) }
       } catch (error) {
         if (error.code !== '23505') throw error
-        if (String(error.constraint).includes('email')) return reply.code(409).send({ error: 'כבר קיים חשבון עם כתובת המייל הזו' })
         username = `${base} ${suffix}`
       }
     }
@@ -82,17 +90,28 @@ export default async function authRoutes(app) {
       return reply.code(429).send({ error: 'יותר מדי ניסיונות כושלים. נסו שוב בעוד כמה דקות' })
     }
 
-    const { rows } = await pool.query(
-      'SELECT * FROM users WHERE lower(username) = $1 OR lower(email) = $1 ORDER BY (lower(username) = $1) DESC LIMIT 1',
-      [identifier],
-    )
-    const user = rows[0]
+    // שם משתמש הוא ייחודי וקודם למייל. מייל יכול להיות משותף, ואז הסיסמה קובעת לאיזה חשבון נכנסים
+    const byName = await pool.query('SELECT * FROM users WHERE lower(username) = $1', [identifier])
+    const candidates = byName.rowCount > 0
+      ? byName.rows
+      : (await pool.query('SELECT * FROM users WHERE lower(email) = $1 ORDER BY created_at LIMIT $2', [identifier, MAX_ACCOUNTS_PER_EMAIL])).rows
     // גם כשהמשתמש לא קיים מריצים אימות מול hash דמה, כדי שזמן התגובה לא יחשוף אם המשתמש קיים
-    const ok = await verifyPassword(password, user?.password_hash || 'scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==')
-    if (!user || !ok) {
+    if (candidates.length === 0) await verifyPassword(password, DUMMY_HASH)
+    const matches = []
+    for (const candidate of candidates) {
+      if (await verifyPassword(password, candidate.password_hash)) matches.push(candidate)
+    }
+    if (matches.length === 0) {
       app.loginLimiter.recordFailure(ip, identifier)
       return reply.code(401).send(BAD_LOGIN)
     }
+    const active = matches.filter(match => !match.disabled)
+    // אותו מייל ואותה סיסמה בכמה חשבונות: אי אפשר לדעת מי נכנסת. הסיסמה נכונה, ולכן מותר להציג את השמות
+    if (active.length > 1) {
+      const names = active.map(match => match.username).join(', ')
+      return reply.code(409).send({ error: `יש כמה חשבונות עם המייל והסיסמה האלה. כתבי את שם המשתמש במקום המייל: ${names}` })
+    }
+    const user = active[0] || matches[0]
     // הודעה ייעודית לחשבון חסום רק אחרי שהסיסמה נכונה, כדי לא לחשוף מי קיים במערכת
     if (user.disabled) return reply.code(403).send({ error: 'חשבונך חסום. יש לפנות למנהל המערכת', blocked: true })
     app.loginLimiter.recordSuccess(ip, identifier)
@@ -157,12 +176,15 @@ export default async function authRoutes(app) {
     if (app.resetLimiter.isBlocked(ip, email)) return reply.code(429).send({ error: 'נשלחו כבר כמה בקשות. נסו שוב בעוד כמה דקות' })
     app.resetLimiter.recordFailure(ip, email)
 
-    const { rows } = await pool.query('SELECT id, first_name, email FROM users WHERE lower(email) = $1 AND NOT disabled LIMIT 1', [email])
-    const user = rows[0]
-    if (user) {
+    // מייל משותף: קישור נפרד לכל חשבון, עם שם המשתמש, כדי שתדע איזה חשבון מאפסים
+    const { rows } = await pool.query(
+      'SELECT id, first_name, email, username FROM users WHERE lower(email) = $1 AND NOT disabled ORDER BY created_at LIMIT $2',
+      [email, MAX_ACCOUNTS_PER_EMAIL],
+    )
+    for (const user of rows) {
       const token = await createResetToken(pool, user.id)
       const link = `${config.publicUrl.replace(/\/$/, '')}/reset-password#token=${token}`
-      app.mailer.send({ to: user.email, ...buildResetMail({ firstName: user.first_name, link }) })
+      app.mailer.send({ to: user.email, ...buildResetMail({ firstName: user.first_name, username: rows.length > 1 ? user.username : '', link }) })
         .catch(error => request.log.error({ userId: user.id, mail: error.message }, 'שליחת מייל שחזור סיסמה נכשלה'))
     }
     return { success: true }

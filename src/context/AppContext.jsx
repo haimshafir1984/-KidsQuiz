@@ -485,8 +485,9 @@ export function AppProvider({ children }) {
   // כניסה/הרשמה מול השרת: ההרשאה, הסיסמה והמנוי נבדקים בשרת בלבד
   async function serverAuth(path, body) {
     const response = await api.post(path, body)
-    if (!response.ok) return { error: response.error, expired: Boolean(response.data?.expired) }
-    setModeState('online')
+    if (!response.ok) return { error: response.error, expired: Boolean(response.data?.expired), emailExists: Boolean(response.data?.emailExists) }
+    // אחרי כניסה והרשמה שואלים מחדש באיזו דרך להשתמש במערכת (רענון הדף לא שואל שוב)
+    setModeState(null)
     setUser(response.data.user)
     return { success: true, user: response.data.user }
   }
@@ -517,6 +518,7 @@ export function AppProvider({ children }) {
         birthDate: profileData.birthDate || '',
         acceptTerms: profileData.acceptTerms === true,
         turnstileToken: profileData.turnstileToken || '',
+        anotherAccount: profileData.anotherAccount === true,
       })
     }
     const baseUsername = profileData.username?.trim().replace(/\s+/g, ' ') || ''

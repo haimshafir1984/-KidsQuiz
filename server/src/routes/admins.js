@@ -54,10 +54,14 @@ export async function adminAccountRoutes(app) {
     const email = clean(body.email).toLowerCase()
     if (!EMAIL_PATTERN.test(email)) return reply.code(400).send({ error: 'כתובת המייל אינה תקינה' })
 
-    const existing = await pool.query('SELECT id, role FROM users WHERE lower(email) = $1', [email])
+    const existing = await pool.query(
+      `SELECT id, role FROM users WHERE lower(email) = $1 ORDER BY (role = 'admin') DESC`, [email],
+    )
     if (existing.rowCount > 0) {
       const target = existing.rows[0]
       if (target.role === 'admin') return reply.code(409).send({ error: 'הכתובת הזו כבר שייכת למנהל' })
+      // מייל משותף: אסור לנחש איזה חשבון להפוך למנהל
+      if (existing.rowCount > 1) return reply.code(409).send({ error: 'יש כמה חשבונות עם הכתובת הזו. להוספת מנהל השתמשו בכתובת אחרת' })
       // חשבון קיים הופך למנהל רק באישור מפורש, והסיסמה שלו לא משתנה
       if (body.promote !== true) return reply.code(409).send({ error: 'כבר קיים חשבון עם הכתובת הזו', exists: true })
       await pool.query(`UPDATE users SET role = 'admin', disabled = false WHERE id = $1`, [target.id])
@@ -87,7 +91,6 @@ export async function adminAccountRoutes(app) {
         return { success: true, username }
       } catch (error) {
         if (error.code !== '23505') throw error
-        if (String(error.constraint).includes('email')) return reply.code(409).send({ error: 'כבר קיים חשבון עם הכתובת הזו' })
         username = `${base} ${suffix}`
       }
     }

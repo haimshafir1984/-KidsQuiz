@@ -70,7 +70,7 @@ export default function OfflineDownloadPage() {
         <h1 className="section-title">גרסת Desktop להורדה והתקנה</h1>
         <p className="section-subtitle mt-3">
           לחיצה על מצב אופליין תוריד את תוכנת Windows למחשב. אחרי סיום ההורדה יש לפתוח את קובץ ההתקנה,
-          להשלים התקנה קצרה, ואז לעבוד מקומית גם בלי אינטרנט.
+          להשלים התקנה קצרה, ואז לעבוד מקומית גם ללא חיבור לרשת.
         </p>
       </section>
 
@@ -82,7 +82,7 @@ export default function OfflineDownloadPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             {[
               'אותו UI של המערכת הקיימת',
-              'עבודה מלאה ללא אינטרנט',
+              'עבודה מלאה ללא חיבור לרשת',
               'שמירת נתונים מקומית על המחשב',
               'הרישיון נקלט אוטומטית',
             ].map(item => (
@@ -144,7 +144,7 @@ export default function OfflineDownloadPage() {
             <li>1. ללחוץ על כפתור האופליין.</li>
             <li>2. להמתין שהקובץ ירד לתיקיית ההורדות במחשב.</li>
             <li>3. לפתוח את `{downloadFileName}` ולהתקין.</li>
-            <li>4. להפעיל את התוכנה מהמחשב ולעבוד גם בלי אינטרנט.</li>
+            <li>4. להפעיל את התוכנה מהמחשב ולעבוד גם ללא חיבור לרשת.</li>
             <li>למחשב אחר: מעתיקים אליו את קובץ ההתקנה ומתקינים.</li>
           </ol>
         </aside>
