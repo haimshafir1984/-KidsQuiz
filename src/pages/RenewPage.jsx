@@ -6,6 +6,7 @@ import T from '../components/shared/T'
 import { api } from '../utils/api'
 import { formatAgorot } from '../utils/money'
 import NedarimCheckout from '../components/shared/NedarimCheckout'
+import CouponField from '../components/shared/CouponField'
 
 // מסך חידוש מנוי (רק באתר המקוון): תלמיד שהמנוי שלו פג נשאר מחובר, בלי גישה לשאלות.
 // כשהתשלום המקוון דולק בשרת (נדרים פלוס) אפשר לשלם כאן. אחרת פונים למנהל
@@ -18,8 +19,14 @@ export default function RenewPage() {
   const [stillExpired, setStillExpired] = useState(false)
   const [freeBusy, setFreeBusy] = useState(false)
   const [freeError, setFreeError] = useState('')
+  // קוד מחיר מוזל שהשרת אישר: { code, plan }
+  const [discount, setDiscount] = useState(null)
   const paidPlans = billing.plans.filter(plan => plan.priceAgorot > 0)
   const freePlans = billing.plans.filter(plan => plan.priceAgorot === 0)
+  // המסלול המוזל מוצג ראשון, כדי שיהיה מסומן בטופס התשלום
+  const checkoutPlans = discount
+    ? [{ ...discount.plan, couponCode: discount.code }, ...paidPlans.filter(plan => plan.id !== discount.plan.id)]
+    : paidPlans
 
   useEffect(() => {
     let cancelled = false
@@ -85,7 +92,9 @@ export default function RenewPage() {
 
       {billing.error && <p role="alert" className="text-base font-semibold text-red-700">{billing.error}</p>}
 
-      {billing.onlineEnabled && paidPlans.length > 0 && <NedarimCheckout plans={paidPlans} onPaid={refreshUser} />}
+      <CouponField onlineEnabled={billing.onlineEnabled} onDiscount={setDiscount} onOpened={refreshUser} />
+
+      {billing.onlineEnabled && checkoutPlans.length > 0 && <NedarimCheckout key={discount?.code || ''} plans={checkoutPlans} onPaid={refreshUser} />}
 
       {freePlans.length > 0 && (
         <section className="edu-card">

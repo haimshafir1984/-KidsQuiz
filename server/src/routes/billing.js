@@ -10,6 +10,7 @@ import {
   FREE_PROVIDER, MANUAL_METHODS, MANUAL_PROVIDER, confirmWithClient as confirmFree, confirmWithClient, createPendingPayment, lockUser, publicPayment, publicPlan, withTransaction,
 } from '../billing.js'
 import { UUID_PATTERN } from '../validators.js'
+import { findUsableCoupon, hasRedeemed, normalizeCode } from '../coupons.js'
 import { buildFinanceReport, loadFinanceExport, parseFinanceFilters } from '../finance.js'
 import { buildPaymentsWorkbook } from '../exportXlsx.js'
 import { SUBSCRIPTION_SETTINGS_KEY, isValidSubscriptionSettings, readSubscriptionSettings } from '../subscriptionSettings.js'
@@ -36,12 +37,21 @@ export async function userBillingRoutes(app) {
   // פתיחת תשלום מקוון: המסלול ומספר התשלומים מגיעים מהדפדפן; הסכום והתקופה נקבעים כאן בלבד
   app.post('/billing/orders', { preHandler: requireAccount }, async (request, reply) => {
     if (!nedarimEnabledFor(app.nedarim, request.user)) return reply.code(403).send({ error: 'תשלום מקוון אינו זמין כרגע' })
-    const { planId, installments = 1 } = request.body || {}
+    const { planId, installments = 1, couponCode } = request.body || {}
     if (!UUID_PATTERN.test(planId || '')) return reply.code(400).send({ error: 'יש לבחור מסלול' })
     const plan = (await pool.query('SELECT * FROM plans WHERE id = $1 AND active', [planId])).rows[0]
     if (!plan) return reply.code(404).send({ error: 'המסלול לא נמצא' })
+    // קוד מחיר: הסכום נלקח מהקוד שבשרת, לא מהדפדפן
+    let coupon = null
+    if (couponCode) {
+      coupon = await findUsableCoupon(pool, normalizeCode(couponCode))
+      if (!coupon || coupon.kind !== 'price' || coupon.plan_id !== plan.id || await hasRedeemed(pool, coupon.id, request.user.id)) {
+        return reply.code(400).send({ error: 'הקוד לא תקין או שאינו בתוקף' })
+      }
+    }
+    const amountAgorot = coupon ? coupon.price_agorot : plan.price_agorot
     if (!intInRange(installments, 1, plan.max_installments)
-      || (installments > 1 && plan.price_agorot / installments < MIN_INSTALLMENT_AGOROT)) {
+      || (installments > 1 && amountAgorot / installments < MIN_INSTALLMENT_AGOROT)) {
       return reply.code(400).send({ error: 'מספר התשלומים אינו תקין' })
     }
     const recent = await pool.query(
@@ -52,8 +62,8 @@ export async function userBillingRoutes(app) {
 
     const token = createCallbackToken()
     const payment = await createPendingPayment(pool, {
-      userId: request.user.id, plan, method: 'online', provider: NEDARIM_PROVIDER,
-      installments, callbackTokenHash: hashToken(token),
+      userId: request.user.id, plan, amountAgorot, method: 'online', provider: NEDARIM_PROVIDER,
+      installments, callbackTokenHash: hashToken(token), couponId: coupon?.id ?? null, note: coupon ? `קוד ${coupon.code}` : '',
     })
     const created = await createNedarimTransaction({
       nedarim: app.nedarim, payment, user: request.user, token, fetchImpl: app.nedarimFetch,

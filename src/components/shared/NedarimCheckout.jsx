@@ -89,7 +89,7 @@ export default function NedarimCheckout({ plans, onPaid }) {
     if (!consent) return setError(t('renew.pay.consentError'))
     setBusy(true)
     setError(null)
-    const response = await api.post('/billing/orders', { planId: plan.id, installments })
+    const response = await api.post('/billing/orders', { planId: plan.id, installments, ...(plan.couponCode ? { couponCode: plan.couponCode } : {}) })
     setBusy(false)
     if (!response.ok) return setError(response.error)
     setOrder(response.data)

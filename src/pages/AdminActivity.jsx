@@ -15,12 +15,13 @@ const ACTION_LABELS = {
   reset_password: 'איפוס סיסמה',
   retention: 'מחיקת נתוני למידה (90 יום מתום המנוי)',
   record_payment: 'רישום תשלום',
+  coupon: 'כניסה עם קוד',
   cancel_payment: 'ביטול רישום תשלום',
   online_payment: 'תשלום מקוון',
   approve_payment: 'אישור תשלום מקוון',
   dismiss_payment_event: 'סגירת עדכון תשלום',
 }
-const ENTITY_LABELS = { question: 'שאלה', user: 'משתמש', track: 'נושא', settings: 'הגדרות', plan: 'מסלול מנוי' }
+const ENTITY_LABELS = { question: 'שאלה', user: 'משתמש', track: 'נושא', settings: 'הגדרות', plan: 'מסלול מנוי', coupon: 'קוד קופון' }
 
 function formatDateTime(value) {
   return new Date(value).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' })

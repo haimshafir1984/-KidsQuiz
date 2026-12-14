@@ -41,13 +41,13 @@ export async function withTransaction(pool, work) {
 // יצירת רשומת תשלום ממתינה. משמשת גם את הרישום הידני, ובעתיד את הסליקה (לפני פתיחת טופס התשלום)
 export async function createPendingPayment(db, {
   userId, plan = null, amountAgorot = plan?.price_agorot, durationDays = plan?.duration_days,
-  method, provider, note = '', createdBy = null, installments = 1, callbackTokenHash = null,
+  method, provider, note = '', createdBy = null, installments = 1, callbackTokenHash = null, couponId = null,
 }) {
   const { rows } = await db.query(
-    `INSERT INTO payments (user_id, payer_name, plan_id, plan_name, amount_agorot, duration_days, method, provider, note, created_by, installments, callback_token_hash)
-     SELECT u.id, trim(u.first_name || ' ' || u.last_name), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11 FROM users u WHERE u.id = $1
+    `INSERT INTO payments (user_id, payer_name, plan_id, plan_name, amount_agorot, duration_days, method, provider, note, created_by, installments, callback_token_hash, coupon_id)
+     SELECT u.id, trim(u.first_name || ' ' || u.last_name), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12 FROM users u WHERE u.id = $1
      RETURNING *`,
-    [userId, plan?.id ?? null, plan?.name ?? '', amountAgorot, durationDays, method, provider, note, createdBy, installments, callbackTokenHash],
+    [userId, plan?.id ?? null, plan?.name ?? '', amountAgorot, durationDays, method, provider, note, createdBy, installments, callbackTokenHash, couponId],
   )
   return rows[0] || null
 }
@@ -84,6 +84,10 @@ export async function confirmWithClient(client, { paymentId, amountAgorot, provi
     until = next.until
     // תשלום לא משחרר חשבון שנחסם: חסימה היא החלטה נפרדת של מנהל
     await client.query('UPDATE users SET subscription_status = $2, subscription_until = $3 WHERE id = $1', [user.id, next.status, next.until])
+  }
+  // שימוש בקוד נספר רק כשהתשלום (או הכניסה החינמית) אושר בפועל
+  if (payment.coupon_id && payment.user_id) {
+    await client.query('INSERT INTO coupon_redemptions (coupon_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [payment.coupon_id, payment.user_id])
   }
   const updated = await client.query(
     `UPDATE payments SET status = 'paid', provider_transaction_id = $2, paid_at = now(), subscription_until_after = $3

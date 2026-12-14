@@ -11,6 +11,7 @@ import questionRoutes from './routes/questions.js'
 import resultRoutes from './routes/results.js'
 import adminRoutes from './routes/admin.js'
 import { adminBillingRoutes, userBillingRoutes } from './routes/billing.js'
+import { adminCouponRoutes, userCouponRoutes } from './routes/coupons.js'
 import { adminTrackRoutes, userTrackRoutes } from './routes/tracks.js'
 import { adminSiteRoutes, publicSiteRoutes } from './routes/site.js'
 import { adminTextRoutes, publicTextRoutes } from './routes/texts.js'
@@ -60,6 +61,8 @@ export async function buildApp({
   app.decorate('mailer', mailer)
   // שחזור סיסמה: מעט בקשות לכל מייל, כדי שלא ישמש להצפת תיבה של מישהו
   app.decorate('resetLimiter', createAttemptLimiter({ maxPerIpAccount: 3, maxPerAccount: 5 }))
+  // ניחוש קודי קופון: כמה ניסיונות שגויים לחשבון, ואז המתנה
+  app.decorate('couponLimiter', createAttemptLimiter({ maxPerIpAccount: 5, maxPerAccount: 5 }))
   app.decorateRequest('user', null)
 
   // זיהוי המשתמש מהעוגייה בכל בקשה
@@ -108,6 +111,8 @@ export async function buildApp({
   await app.register(offlineLicenseRoutes, { prefix: '/api' })
   await app.register(publicLegalRoutes, { prefix: '/api' })
   await app.register(adminLegalRoutes, { prefix: '/api/admin' })
+  await app.register(userCouponRoutes, { prefix: '/api' })
+  await app.register(adminCouponRoutes, { prefix: '/api/admin' })
 
   app.setErrorHandler((error, request, reply) => {
     if (error.statusCode && error.statusCode < 500) {

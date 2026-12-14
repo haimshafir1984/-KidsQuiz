@@ -1380,6 +1380,26 @@ describe('תשלום מקוון דרך נדרים פלוס', () => {
     assert.equal((await c.call('POST', '/api/billing/orders', { planId })).status, 403)
   })
 
+  test('קוד מחיר: ההזמנה והחיוב בסכום המוזל, והקוד נספר רק אחרי אישור', async () => {
+    const code = 'PAY90'
+    const coupon = (await pool.query("INSERT INTO coupons (code, kind, plan_id, price_agorot, max_uses) VALUES ($1, 'price', $2, 9000, 1) RETURNING id", [code, planId])).rows[0]
+    const used = async () => (await pool.query('SELECT count(*)::int AS n FROM coupon_redemptions WHERE coupon_id = $1', [coupon.id])).rows[0].n
+    const user = await buyer('coupon-pay@example.com')
+    assert.equal((await user.call('POST', '/api/billing/orders', { planId, couponCode: 'NOPE' })).status, 400)
+
+    const response = await user.call('POST', '/api/billing/orders', { planId, couponCode: 'pay90', amountAgorot: 1 })
+    assert.equal(response.status, 200)
+    assert.equal(sent.at(-1).body.get('Amount'), '90')
+    assert.equal(await used(), 0)
+    const path = new URL(sent.at(-1).body.get('CallBack')).pathname
+    await callback(path, success(response.body, { Amount: '90' }))
+    assert.equal((await paymentRow(response.body.paymentId)).status, 'paid')
+    assert.equal(await used(), 1)
+    // המכסה נוצלה: מי שבאה אחריה לא מקבלת את ההנחה
+    const next = await buyer('coupon-pay2@example.com')
+    assert.equal((await next.call('POST', '/api/billing/orders', { planId, couponCode: code })).status, 400)
+  })
+
   test('מתי התשלום דולק', () => {
     const user = { role: 'student', email: 'Tester@Example.com' }
     assert.equal(nedarimEnabledFor(NEDARIM, user), true)
@@ -1759,6 +1779,106 @@ describe('מחיקת נתוני למידה אחרי תום המנוי', () => {
     assert.equal(await purgeOldLearningData(pool), 0)
 
     await pool.query("DELETE FROM users WHERE username LIKE 'retention-%'")
+  })
+})
+
+describe('קודי קופון', () => {
+  const DAY = 86400000
+  let admin
+  before(async () => {
+    admin = client()
+    await admin.call('POST', '/api/auth/login', { identifier: 'admin@example.com', password: 'admin-pass-123' })
+  })
+
+  async function newStudent(email) {
+    const c = client()
+    await c.call('POST', '/api/auth/register', student({ email, firstName: 'קופון' }))
+    const id = (await c.call('GET', '/api/auth/me')).body.user.id
+    await pool.query("UPDATE users SET subscription_status = 'expired' WHERE id = $1", [id])
+    return { c, id }
+  }
+  const create = body => admin.call('POST', '/api/admin/coupons', body)
+  const redeem = (c, code) => c.call('POST', '/api/billing/coupon', { code })
+  const userRow = async id => (await pool.query('SELECT * FROM users WHERE id = $1', [id])).rows[0]
+
+  test('רק מנהל יוצר ורואה קודים, וקלט שגוי או קוד כפול נדחים', async () => {
+    const { c } = await newStudent('coupon-perm@example.com')
+    assert.equal((await c.call('GET', '/api/admin/coupons')).status, 403)
+    assert.equal((await c.call('POST', '/api/admin/coupons', { code: 'HACK1', kind: 'free', durationDays: 30, maxUses: 1 })).status, 403)
+    for (const body of [
+      { code: 'ab', kind: 'free', durationDays: 30, maxUses: 1 },
+      { code: 'GOOD', kind: 'other', durationDays: 30, maxUses: 1 },
+      { code: 'GOOD', kind: 'free', maxUses: 1 },
+      { code: 'GOOD', kind: 'free', durationDays: 30, maxUses: 0 },
+      { code: 'GOOD', kind: 'free', durationDays: 30, maxUses: 1, expiresOn: '2026-13-40' },
+      { code: 'GOOD', kind: 'price', priceAgorot: 5000, maxUses: 1 },
+    ]) assert.equal((await create(body)).status, 400, JSON.stringify(body))
+
+    const made = await create({ code: ' tov2000 ', kind: 'free', durationDays: 60, maxUses: 2 })
+    assert.equal(made.status, 200)
+    assert.equal(made.body.coupon.code, 'TOV2000')
+    assert.equal((await create({ code: 'Tov2000', kind: 'free', durationDays: 30, maxUses: 1 })).status, 409)
+  })
+
+  test('קוד חינם: פותח גישה לפי הימים, פעם אחת לתלמידה, ועד מכסת השימושים', async () => {
+    const first = await newStudent('coupon-a@example.com')
+    assert.equal((await redeem(client(), 'TOV2000')).status, 401)
+    assert.equal((await redeem(first.c, 'nope99')).status, 404)
+    const res = await redeem(first.c, 'tov2000')
+    assert.equal(res.status, 200)
+    assert.deepEqual([res.body.kind, res.body.durationDays], ['free', 60])
+    const until = new Date((await userRow(first.id)).subscription_until).getTime()
+    assert.ok(Math.abs(until - (Date.now() + 60 * DAY)) < 60000)
+    assert.equal((await first.c.call('GET', '/api/questions')).status, 200)
+    assert.equal((await redeem(first.c, 'TOV2000')).status, 409)
+
+    const second = await newStudent('coupon-b@example.com')
+    assert.equal((await redeem(second.c, 'TOV2000')).status, 200)
+    // מכסה של שתיים נוצלה: לשלישית אותה תשובה כמו לקוד שלא קיים
+    const third = await newStudent('coupon-c@example.com')
+    assert.equal((await redeem(third.c, 'TOV2000')).status, 404)
+    assert.equal((await third.c.call('GET', '/api/questions')).status, 403)
+
+    const list = (await admin.call('GET', '/api/admin/coupons')).body.coupons
+    const coupon = list.find(item => item.code === 'TOV2000')
+    assert.equal(coupon.uses, 2)
+    assert.deepEqual(coupon.redemptions.map(item => item.email).sort(), ['coupon-a@example.com', 'coupon-b@example.com'])
+  })
+
+  test('קוד שהושבת או שפג תוקפו לא עובד', async () => {
+    const off = (await create({ code: 'OFF-1', kind: 'free', durationDays: 5, maxUses: 5 })).body.coupon
+    await admin.call('PATCH', `/api/admin/coupons/${off.id}`, { active: false })
+    await create({ code: 'OLD-1', kind: 'free', durationDays: 5, maxUses: 5, expiresOn: '2020-01-01' })
+    const { c } = await newStudent('coupon-off@example.com')
+    assert.equal((await redeem(c, 'OFF-1')).status, 404)
+    assert.equal((await redeem(c, 'OLD-1')).status, 404)
+    assert.equal((await admin.call('PATCH', '/api/admin/coupons/xyz', { active: true })).status, 400)
+  })
+
+  test('קוד הנחה: מחזיר את המחיר המוזל בלי לפתוח גישה, ונספר רק אחרי תשלום שאושר', async () => {
+    const plan = (await admin.call('POST', '/api/admin/plans', { name: 'חודשיים', priceAgorot: 10000, durationDays: 60 })).body.plan
+    assert.equal((await create({ code: 'SALE50', kind: 'price', planId: plan.id, priceAgorot: 5000, maxUses: 3 })).status, 200)
+    const { c, id } = await newStudent('coupon-sale@example.com')
+    const res = await redeem(c, 'sale50')
+    assert.equal(res.status, 200)
+    assert.deepEqual([res.body.kind, res.body.plan.priceAgorot, res.body.plan.originalPriceAgorot], ['price', 5000, 10000])
+    assert.equal((await c.call('GET', '/api/questions')).status, 403)
+    const uses = async () => (await admin.call('GET', '/api/admin/coupons')).body.coupons.find(item => item.code === 'SALE50').uses
+    assert.equal(await uses(), 0)
+
+    const couponId = (await pool.query("SELECT id FROM coupons WHERE code = 'SALE50'")).rows[0].id
+    const pending = await createPendingPayment(pool, {
+      userId: id, plan: { id: plan.id, name: plan.name }, amountAgorot: 5000, durationDays: 60, method: 'online', provider: 'test', couponId,
+    })
+    assert.equal((await confirmPayment(pool, { paymentId: pending.id, amountAgorot: 5000, provider: 'test', transactionId: 'sale-1' })).ok, true)
+    assert.equal(await uses(), 1)
+    assert.equal((await redeem(c, 'SALE50')).status, 409)
+  })
+
+  test('אחרי כמה קודים שגויים יש חסימה זמנית', async () => {
+    const { c } = await newStudent('coupon-guess@example.com')
+    for (let i = 0; i < 5; i += 1) assert.equal((await redeem(c, `WRONG${i}`)).status, 404)
+    assert.equal((await redeem(c, 'WRONG9')).status, 429)
   })
 })
 

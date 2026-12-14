@@ -357,6 +357,15 @@ npm run license:generate -- --customerName="שם הלקוח"
 
 ---
 
+## קודי קופון (כניסה עם קוד)
+
+- המנהלת יוצרת קודים בניהול, לשונית "משתמשים" ← "קודי קופון" (`pages/admin/CouponsManager.jsx`): כניסה חינם למספר ימים, או מחיר מוזל למסלול; מספר שימושים, תאריך אחרון והשבתה. **לא לכתוב קודים בקוד** (המאגר ציבורי).
+- התלמידה מקישה את הקוד ב-`/renew` (`components/shared/CouponField.jsx`, `POST /api/billing/coupon`). מיגרציה 009 (`coupons`, `coupon_redemptions`, `payments.coupon_id`), `server/src/coupons.js`, `server/src/routes/coupons.js`.
+- פעם אחת לכל תלמידה בכל קוד; 5 קודים שגויים חוסמים לרבע שעה. שימוש נספר רק ב-`confirmWithClient` (אחרי תשלום מאושר), ולכן כמה הזמנות פתוחות במקביל יכולות לעבור מעט את המכסה בקוד מחיר.
+- מחיר מוזל חל רק בתשלום באשראי באתר (`couponCode` ב-`POST /billing/orders`); בלי תשלום מקוון התלמידה פונה למנהל.
+
+---
+
 ## הגדרות האתר, התנסות ותיקוני תוכן
 
 - לשונית "הגדרות האתר" בניהול (`pages/admin/SiteSettingsTab.jsx`): הצגה והסתרה של קטגוריות, ובחירת שאלות ההתנסות בעמוד הפתיחה (`DemoTryout.jsx`, מקובצות לפי נושא ותת-נושא). ברירות המחדל ב-`src/data/siteDefaults.js` (רק `grade-8` גלויה). הסתרה לא מוחקת תוכן. מסכי תלמיד משתמשים ב-`visibleGrades` מ-AppContext ולא ב-`GRADES`.
