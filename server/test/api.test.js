@@ -1882,6 +1882,66 @@ describe('קודי קופון', () => {
   })
 })
 
+describe('עריכה ומחיקה של מסלולי מנוי', () => {
+  let admin
+  before(async () => {
+    admin = client()
+    await admin.call('POST', '/api/auth/login', { identifier: 'admin@example.com', password: 'admin-pass-123' })
+  })
+  const create = async name => (await admin.call('POST', '/api/admin/plans', { name, priceAgorot: 10000, durationDays: 365 })).body.plan
+  const exists = async id => (await pool.query('SELECT 1 FROM plans WHERE id = $1', [id])).rowCount === 1
+  async function newStudent(email) {
+    const c = client()
+    await c.call('POST', '/api/auth/register', student({ email, firstName: 'מסלול' }))
+    const id = (await c.call('GET', '/api/auth/me')).body.user.id
+    return { c, id }
+  }
+
+  test('עריכת שם, מחיר וימים; תשלום שכבר נרשם לא משתנה', async () => {
+    const plan = await create('שנה בטעות')
+    const { c, id } = await newStudent('plan-edit@example.com')
+    await admin.call('POST', `/api/admin/users/${id}/payments`, { requestId: crypto.randomUUID(), method: 'cash', planId: plan.id })
+
+    const res = await admin.call('PATCH', `/api/admin/plans/${plan.id}`, { name: ' חודשיים ', priceAgorot: 8000, durationDays: 60 })
+    assert.equal(res.status, 200)
+    assert.deepEqual([res.body.plan.name, res.body.plan.priceAgorot, res.body.plan.durationDays], ['חודשיים', 8000, 60])
+    const payment = (await c.call('GET', '/api/billing')).body.payments[0]
+    assert.deepEqual([payment.planName, payment.amountAgorot, payment.durationDays], ['שנה בטעות', 10000, 365])
+
+    for (const body of [{ name: '  ' }, { priceAgorot: -1 }, { priceAgorot: 1.5 }, { durationDays: 0 }, {}]) {
+      assert.equal((await admin.call('PATCH', `/api/admin/plans/${plan.id}`, body)).status, 400, JSON.stringify(body))
+    }
+    assert.equal((await c.call('PATCH', `/api/admin/plans/${plan.id}`, { priceAgorot: 0 })).status, 403)
+  })
+
+  test('מחיקה: המסלול נעלם, והתשלום שנרשם עליו נשמר', async () => {
+    const plan = await create('למחיקה')
+    const { c, id } = await newStudent('plan-delete@example.com')
+    await admin.call('POST', `/api/admin/users/${id}/payments`, { requestId: crypto.randomUUID(), method: 'cash', planId: plan.id })
+    assert.equal((await c.call('DELETE', `/api/admin/plans/${plan.id}`)).status, 403)
+    assert.equal((await admin.call('DELETE', `/api/admin/plans/${plan.id}`)).status, 200)
+    assert.equal(await exists(plan.id), false)
+    assert.equal((await c.call('GET', '/api/billing')).body.payments[0].planName, 'למחיקה')
+    assert.equal((await admin.call('DELETE', `/api/admin/plans/${plan.id}`)).status, 404)
+    assert.equal((await admin.call('DELETE', '/api/admin/plans/xyz')).status, 400)
+  })
+
+  test('מסלול עם קוד הנחה: קוד שלא נוצל נמחק איתו, קוד שנוצל חוסם מחיקה', async () => {
+    const unused = await create('עם קוד פנוי')
+    await admin.call('POST', '/api/admin/coupons', { code: 'DEL-FREE', kind: 'price', planId: unused.id, priceAgorot: 500, maxUses: 1 })
+    assert.equal((await admin.call('DELETE', `/api/admin/plans/${unused.id}`)).status, 200)
+    assert.equal((await pool.query("SELECT 1 FROM coupons WHERE code = 'DEL-FREE'")).rowCount, 0)
+
+    const used = await create('עם קוד שנוצל')
+    const coupon = (await admin.call('POST', '/api/admin/coupons', { code: 'DEL-USED', kind: 'price', planId: used.id, priceAgorot: 500, maxUses: 1 })).body.coupon
+    const { id } = await newStudent('plan-coupon@example.com')
+    await pool.query('INSERT INTO coupon_redemptions (coupon_id, user_id) VALUES ($1, $2)', [coupon.id, id])
+    const res = await admin.call('DELETE', `/api/admin/plans/${used.id}`)
+    assert.equal(res.status, 409)
+    assert.equal(await exists(used.id), true)
+  })
+})
+
 describe('בריאות', () => {
   test('health', async () => {
     const res = await app.inject({ method: 'GET', url: '/api/health' })

@@ -194,19 +194,42 @@ export async function adminBillingRoutes(app) {
     return { success: true, plan: publicPlan(rows[0]) }
   })
 
-  // מחיר ותקופה לא משתנים במסלול קיים (כדי לא לבלבל רשומות קודמות): משביתים ויוצרים חדש.
-  // הפעלה ומספר התשלומים המרבי אפשר לשנות
+  // עריכה ומחיקה בטוחות: כל תשלום שומר לעצמו את שם המסלול, הסכום והימים, ולכן ההיסטוריה לא משתנה
   app.patch('/plans/:id', async (request, reply) => {
-    const { active, maxInstallments } = request.body || {}
-    if (typeof active !== 'boolean' && maxInstallments === undefined) return reply.code(400).send({ error: 'אין מה לעדכן' })
-    if (maxInstallments !== undefined && !intInRange(maxInstallments, 1, 36)) return reply.code(400).send({ error: 'מספר התשלומים אינו תקין' })
+    const { active, maxInstallments, name, priceAgorot, durationDays } = request.body || {}
+    const fail = message => reply.code(400).send({ error: message })
+    if (typeof active !== 'boolean' && [maxInstallments, name, priceAgorot, durationDays].every(value => value === undefined)) return fail('אין מה לעדכן')
+    if (maxInstallments !== undefined && !intInRange(maxInstallments, 1, 36)) return fail('מספר התשלומים אינו תקין')
+    if (name !== undefined && !clean(name, 100)) return fail('חסר שם למסלול')
+    if (priceAgorot !== undefined && !intInRange(priceAgorot, 0, MAX_AMOUNT_AGOROT)) return fail('המחיר אינו תקין')
+    if (durationDays !== undefined && !intInRange(durationDays, 1, 3660)) return fail('מספר הימים אינו תקין')
     const { rows } = await pool.query(
-      'UPDATE plans SET active = COALESCE($2, active), max_installments = COALESCE($3, max_installments) WHERE id = $1 RETURNING *',
-      [request.params.id, typeof active === 'boolean' ? active : null, maxInstallments ?? null],
+      `UPDATE plans SET active = COALESCE($2, active), max_installments = COALESCE($3, max_installments),
+         name = COALESCE($4, name), price_agorot = COALESCE($5, price_agorot), duration_days = COALESCE($6, duration_days)
+       WHERE id = $1 RETURNING *`,
+      [request.params.id, typeof active === 'boolean' ? active : null, maxInstallments ?? null,
+        name === undefined ? null : clean(name, 100), priceAgorot ?? null, durationDays ?? null],
     )
     if (rows.length === 0) return reply.code(404).send({ error: 'המסלול לא נמצא' })
-    await audit(pool, request.user.id, 'update', 'plan', rows[0].id, { active: rows[0].active, maxInstallments: rows[0].max_installments })
+    await audit(pool, request.user.id, 'update', 'plan', rows[0].id, publicPlan(rows[0]))
     return { success: true, plan: publicPlan(rows[0]) }
+  })
+
+  // קוד הנחה שכבר נוצל חוסם מחיקה, כי היא הייתה מוחקת גם את הרשימה של מי שהשתמשה בו
+  app.delete('/plans/:id', async (request, reply) => {
+    const result = await withTransaction(pool, async client => {
+      const used = await client.query(
+        'SELECT 1 FROM coupons c JOIN coupon_redemptions r ON r.coupon_id = c.id WHERE c.plan_id = $1 LIMIT 1',
+        [request.params.id],
+      )
+      if (used.rowCount > 0) return { status: 409, error: 'יש למסלול הזה קוד הנחה שכבר נוצל. אפשר להשבית את המסלול במקום למחוק' }
+      const { rows } = await client.query('DELETE FROM plans WHERE id = $1 RETURNING *', [request.params.id])
+      if (rows.length === 0) return { status: 404, error: 'המסלול לא נמצא' }
+      await audit(client, request.user.id, 'delete', 'plan', rows[0].id, publicPlan(rows[0]))
+      return {}
+    })
+    if (result.error) return reply.code(result.status).send({ error: result.error })
+    return { success: true }
   })
 
   // עדכוני תשלום שממתינים לבדיקת מנהל (למשל כשחסר פרט, או שהכתובת של השולח לא מוכרת)
