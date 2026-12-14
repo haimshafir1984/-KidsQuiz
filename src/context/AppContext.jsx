@@ -37,6 +37,7 @@ import { BASE_VISIBLE_TRACKS, GENERAL_EXAM_SUBJECT, GRADES, HOLLAND_ENABLED } fr
 import { getUserDisplayName, isProfileComplete } from '../utils/userProfile'
 import {
   drawExamQuestions,
+  GENERAL_EXAM_QUESTION_COUNT,
   HOLLAND_SUBJECT,
   LEGACY_SUBJECTS,
   ensureQuestionPositions,
@@ -724,16 +725,19 @@ export function AppProvider({ children }) {
 
     const filteredQuestions = subject === GENERAL_EXAM_SUBJECT
       ? (() => {
-          // שאלה שמשויכת לכמה נושאים באותה קטגוריה נכנסת למאגר המבחן פעם אחת
-          const allGradeQuestions = sortQuestionsByPosition(uniqueById(placedQuestions.filter(question => {
-            return question.grade === grade
-              && question.subject !== HOLLAND_SUBJECT
-              && question.subject !== GENERAL_EXAM_SUBJECT
-              && question.activityType === 'practice'
-              // שאלות רשימה והסבר מתאימות לתרגול בלבד, לא למבחן על זמן
-              && question.type !== 'list'
-              && question.type !== 'self_check'
-          })))
+          // שאלות רשימה והסבר מתאימות לתרגול בלבד, לא למבחן על זמן
+          const examReady = placedQuestions.filter(question => question.grade === grade
+            && question.subject !== HOLLAND_SUBJECT
+            && question.type !== 'list'
+            && question.type !== 'self_check')
+          // שאלה שמשויכת לכמה נושאים נכנסת למאגר המבחן פעם אחת
+          const topicQuestions = uniqueById(examReady.filter(question => question.subject !== GENERAL_EXAM_SUBJECT && question.activityType === 'practice'))
+          // מה שהמנהל שייך למבחן. לשאלה שנמצאת גם בנושא נשמר שם הנושא, כדי שהפילוח בסיכום יהיה לפיו
+          const topicById = new Map(topicQuestions.map(question => [question.id, question]))
+          const assigned = sortQuestionsByPosition(examReady.filter(question => question.subject === GENERAL_EXAM_SUBJECT))
+            .map(question => topicById.get(question.id) || question)
+          const assignedIds = new Set(assigned.map(question => question.id))
+          const allGradeQuestions = sortQuestionsByPosition([...assigned, ...topicQuestions.filter(question => !assignedIds.has(question.id))])
 
           if (savedProgress?.questionIds?.length) {
             const questionMap = new Map(allGradeQuestions.map(question => [question.id, question]))
@@ -742,7 +746,7 @@ export function AppProvider({ children }) {
               .filter(Boolean)
           }
 
-          return drawExamQuestions(allGradeQuestions, excludeIds, shuffleItems)
+          return drawExamQuestions(topicQuestions, excludeIds, shuffleItems, GENERAL_EXAM_QUESTION_COUNT, assigned)
         })()
       : sortQuestionsByPosition(placedQuestions.filter(question => {
           const sameGrade = question.grade === grade

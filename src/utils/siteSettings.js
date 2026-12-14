@@ -1,3 +1,4 @@
+import { GENERAL_EXAM_SUBJECT } from '../data/learningTracks.js'
 // הגדרות האתר (קטגוריות מוסתרות ושאלות ההתנסות): נרמול וקיבוץ. משמש את הדפדפן ואת השרת
 import defaults from '../data/siteDefaults.js'
 import { displaySubject } from './topicDisplay.js'
@@ -30,7 +31,7 @@ export function countContent(questions, hiddenGrades) {
     if (visible.length === 0) continue
     total += 1
     // נושא ישן ונושא חדש שאוחדו בתצוגה נספרים כנושא אחד
-    visible.forEach(place => topics.add(displaySubject(place.grade, place.subject)))
+    visible.filter(place => place.subject !== GENERAL_EXAM_SUBJECT).forEach(place => topics.add(displaySubject(place.grade, place.subject)))
   }
   return { questions: total, topics: topics.size }
 }

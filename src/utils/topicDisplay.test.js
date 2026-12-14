@@ -48,12 +48,13 @@ describe('איחוד נושאים בתצוגה', () => {
 
   test('חלוקת מסך הנושאים: יהדות ואינטליגנציה כללית, בלי כפילויות ובלי נושא שנעלם', () => {
     const groups = groupSubjectTracks([{ subject: 'מבחן כללי' }, ...tracks, { subject: 'נושא שנוסף בניהול' }])
-    expect(groups.map(group => group.title)).toEqual(['מבחן מסכם', 'יהדות', 'אינטליגנציה כללית', 'נושאים נוספים'])
-    expect(groups[1].sections[0].items.map(card => card.title)).toEqual(
+    // המבחן המסכם בתחתית, אחרי כל הנושאים
+    expect(groups.map(group => group.title)).toEqual(['יהדות', 'אינטליגנציה כללית', 'נושאים נוספים', 'מבחן מסכם'])
+    expect(groups[0].sections[0].items.map(card => card.title)).toEqual(
       ['תנ"ך', 'דינים', 'פרקי אבות', 'מעגל השנה', 'שבת', 'תפילה וברכות', 'אינטליגנציה יהודית'],
     )
-    expect(groups[2].sections.map(section => section.title)).toEqual(['שפה', 'מתמטיקה', null])
-    expect(groups[2].sections[1].items.map(card => card.title)).toEqual(['מתמטיקה: סדרות מספרים', 'מתמטיקה: שאלות מילוליות', 'השלמת סדרות'])
+    expect(groups[1].sections.map(section => section.title)).toEqual(['שפה', 'מתמטיקה', null])
+    expect(groups[1].sections[1].items.map(card => card.title)).toEqual(['מתמטיקה: סדרות מספרים', 'מתמטיקה: שאלות מילוליות', 'השלמת סדרות'])
     const cards = groups.flatMap(group => group.sections.flatMap(section => section.items))
     expect(new Set(cards.map(card => card.title)).size).toBe(cards.length)
     expect(cards.map(card => card.title)).toContain('נושא שנוסף בניהול')

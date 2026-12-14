@@ -1,8 +1,8 @@
 // מבנה העץ במסך הניהול. טהור: נבנה מקטלוג הנושאים ומרשימת השאלות.
 // צומת נבחר: {} = כל השאלות; { grade } = קטגוריה; { grade, subject } = נושא;
 // { grade, subject, level } = תת-נושא (level: null = השאלות שבלי תת-נושא)
-import { GRADES, getGradeConfig } from '../../../data/learningTracks'
-import { SYSTEM_SUBJECTS } from '../../../utils/contentOps'
+import { GENERAL_EXAM_SUBJECT, GRADES, getGradeConfig } from '../../../data/learningTracks'
+import { HOLLAND_SUBJECT } from '../../../utils/contentOps'
 import { getPlacements, placeKey } from '../../../utils/placements'
 
 export const NO_LEVEL_LABEL = 'ללא תת-נושא'
@@ -42,7 +42,9 @@ export function buildTree(trackCatalog, questions) {
       label: grade.label,
       count: countOf({ grade: grade.value }),
       topics: (trackCatalog[grade.value] || [])
-        .filter(track => !SYSTEM_SUBJECTS.has(track.subject) || countOf({ grade: grade.value, subject: track.subject }) > 0)
+        .filter(track => track.subject !== HOLLAND_SUBJECT || countOf({ grade: grade.value, subject: track.subject }) > 0)
+        // המבחן המסכם אחרי כל הנושאים, כמו במסך התלמידה
+        .sort((first, second) => (first.subject === GENERAL_EXAM_SUBJECT ? 1 : 0) - (second.subject === GENERAL_EXAM_SUBJECT ? 1 : 0))
         .map(track => {
           const base = { grade: grade.value, subject: track.subject }
           const levels = track.levels || []
@@ -79,7 +81,7 @@ export function resolveNode(tree, node) {
 
 // המקום שאפשר לשים בו שאלה: תת-נושא, או נושא בלי תתי-נושאים. אחרת null
 export function leafPlace(tree, node) {
-  if (!node.subject || SYSTEM_SUBJECTS.has(node.subject)) return null
+  if (!node.subject || node.subject === HOLLAND_SUBJECT) return null
   const topic = findTopic(tree, node.grade, node.subject)
   if (!topic) return null
   if (hasLevelKey(node)) return { grade: node.grade, subject: node.subject, level: node.level }
@@ -92,7 +94,7 @@ export function assignableGroups(tree) {
     grade: grade.grade,
     label: grade.label,
     topics: grade.topics
-      .filter(topic => !SYSTEM_SUBJECTS.has(topic.subject))
+      .filter(topic => topic.subject !== HOLLAND_SUBJECT)
       .map(topic => ({
         subject: topic.subject,
         places: topic.subtopics.length === 0

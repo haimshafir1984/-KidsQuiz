@@ -103,9 +103,10 @@ export function groupSubjectTracks(tracks) {
   const rest = cards.filter(card => !used.has(card))
 
   return [
-    { key: 'exam', title: GROUP_TITLES.exam, sections: [{ key: 'exam', title: null, items: exam }] },
     { key: 'jewish', title: GROUP_TITLES.jewish, sections: [{ key: 'jewish', title: null, items: jewish }] },
     { key: 'general', title: GROUP_TITLES.general, sections: general },
     { key: 'more', title: GROUP_TITLES.more, sections: [{ key: 'more', title: null, items: rest }] },
+    // המבחן המסכם בתחתית, אחרי כל הנושאים
+    { key: 'exam', title: GROUP_TITLES.exam, sections: [{ key: 'exam', title: null, items: exam }] },
   ].filter(group => group.sections.some(section => section.items.length > 0))
 }

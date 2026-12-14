@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react'
 import { useApp } from '../../../context/AppContext'
 import { API_ENABLED } from '../../../utils/api'
-import { getGradeConfig } from '../../../data/learningTracks'
+import { GENERAL_EXAM_SUBJECT, getGradeConfig } from '../../../data/learningTracks'
 import {
   addSubtopic, addTopic, assignTopicToGrade, deleteSubtopic, deleteTopic, moveSubtopic, renameSubtopic, renameTopic,
 } from '../../../utils/contentOps'
@@ -257,6 +257,13 @@ export default function ContentTab({ pushToast, newQuestionSignal }) {
               <p className="text-sm text-slate-500">להוספת שאלה בוחרים תת-נושא בעץ.</p>
             ) : null}
           </div>
+
+          {node.subject === GENERAL_EXAM_SUBJECT && (
+            <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              במבחן 20 שאלות. מה שמופיע כאן נכנס ראשון, ומה שחסר מוגרל מכל הנושאים. שאלות "כתבי כמה" והסבר לא נכנסות למבחן.
+              כדי להוסיף שאלה קיימת: מסמנים אותה בנושא שלה, לוחצים "שיוך" ובוחרים "מבחן כללי".
+            </p>
+          )}
 
           <div className="mt-3 flex flex-wrap gap-2">
             <label className="relative min-w-[200px] flex-1">

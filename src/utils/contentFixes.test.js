@@ -4,6 +4,7 @@ import seedQuestions from '../data/seedQuestions'
 import siteDefaults from '../data/siteDefaults'
 import contentFixesRound2 from '../data/contentFixesRound2'
 import contentFixesRound3 from '../data/contentFixesRound3'
+import contentFixesRound5 from '../data/contentFixesRound5'
 import { CONTENT_ROUNDS } from '../data/contentRounds'
 import { applyContentFixes, applyContentRounds, pendingRounds, CONTENT_FIXES_VERSION } from './contentFixes'
 import { evaluateQuestionAnswer } from './questionAnswers'
@@ -30,7 +31,7 @@ describe('תיקוני ההגהה', () => {
   test('הסבב השני מתחיל מהנוסח שאחרי הסבב הראשון, ומוחל על מי שכבר קיבל את הראשון', () => {
     const afterFirst = contentFixesRound2.updates.map(original)
     const rounds = pendingRounds('proofreading-1')
-    expect(rounds.map(round => round.version)).toEqual(['proofreading-2', 'proofreading-3', 'proofreading-4'])
+    expect(rounds.map(round => round.version)).toEqual(['proofreading-2', 'proofreading-3', 'proofreading-4', 'similar-answers-5'])
     expect(applyContentRounds(afterFirst, rounds.slice(0, 1)).updated).toHaveLength(contentFixesRound2.updates.length)
     expect(pendingRounds(null)).toHaveLength(CONTENT_ROUNDS.length)
     expect(pendingRounds(CONTENT_FIXES_VERSION)).toHaveLength(0)
@@ -65,6 +66,13 @@ describe('תיקוני ההגהה', () => {
     expect(byId.get('jw-new-whereWritten-10').text).toMatch(/^באיזה ספר או חיבור/)
     expect(evaluateQuestionAnswer(byId.get('jw-new-whereWritten-1'), 'רש"י')).toBe(true)
     expect(byId.get('jw-new-place-3').correct_answer).toEqual(['אליהו ונביאי הבעל. הורדת אש מהשמים'])
+  })
+
+  test('סבב חמישי: תשובות דומות מתקבלות גם אחרי כל הסבבים הקודמים', () => {
+    expect(evaluateQuestionAnswer(byId.get(contentFixesRound5.updates[0].id), contentFixesRound5.updates[0].to.correct_answer.at(-1))).toBe(true)
+    contentFixesRound5.updates.forEach(item => expect(byId.get(item.id)?.correct_answer, item.id).toEqual(item.to.correct_answer))
+    // רק מוסיפים: התשובה המקורית נשארת ראשונה
+    contentFixesRound5.updates.forEach(item => expect(item.to.correct_answer.slice(0, item.from.correct_answer.length)).toEqual(item.from.correct_answer))
   })
 
   test('סבב שני: נוסח השבתות קוצר, והתשובות שנוספו מתקבלות', () => {

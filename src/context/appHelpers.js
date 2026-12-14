@@ -6,12 +6,20 @@ import { normalizeImportedQuestionStructure } from '../utils/normalizeQuestions'
 export const GENERAL_EXAM_QUESTION_COUNT = 20
 export const GENERAL_EXAM_TIME_LIMIT_SECONDS = 20 * 60
 
-// הגרלת שאלות למבחן: קודם שאלות שלא היו במבחן הקודם, ואם אין מספיק - משלימים מהשאר
-export function drawExamQuestions(pool, excludeIds, shuffle, count = GENERAL_EXAM_QUESTION_COUNT) {
+// הגרלת שאלות למבחן: קודם שאלות שלא היו במבחן הקודם, ואם אין מספיק - משלימים מהשאר.
+// assigned: שאלות שהמנהל שייך למבחן. הן נכנסות ראשונות, ומה שחסר מושלם מהנושאים
+export function drawExamQuestions(pool, excludeIds, shuffle, count = GENERAL_EXAM_QUESTION_COUNT, assigned = []) {
   const excluded = new Set(excludeIds)
-  const fresh = shuffle(pool.filter(question => !excluded.has(question.id)))
-  const used = shuffle(pool.filter(question => excluded.has(question.id)))
-  return [...fresh, ...used].slice(0, count)
+  const draw = list => [
+    ...shuffle(list.filter(question => !excluded.has(question.id))),
+    ...shuffle(list.filter(question => excluded.has(question.id))),
+  ]
+  if (assigned.length === 0) return draw(pool).slice(0, count)
+
+  const chosen = draw(assigned).slice(0, count)
+  const assignedIds = new Set(assigned.map(question => question.id))
+  const rest = draw(pool.filter(question => !assignedIds.has(question.id))).slice(0, count - chosen.length)
+  return shuffle([...chosen, ...rest])
 }
 export const STANDARD_EXAM_TIME_LIMIT_SECONDS = 180
 export const HOLLAND_SUBJECT = 'שאלון הולנד'

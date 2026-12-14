@@ -649,7 +649,13 @@ export default function QuizPage() {
   }
 
   const DOTS_LIMIT = 40
-  const showDots = !isGeneralExam && quizQuestions.length <= DOTS_LIMIT
+  const showDots = quizQuestions.length <= DOTS_LIMIT
+  // בתרגול: מה שעברנו ומה שעכשיו. במבחן: מה שנענה, ושאלות העמוד הפתוח
+  function dotClass(item, index) {
+    if (!isGeneralExam) return index < currentIdx ? 'study-dot--done' : index === currentIdx ? 'study-dot--cur' : ''
+    if ((answerMap[item.id] || '').toString().trim()) return 'study-dot--done'
+    return index >= currentIdx && index < currentIdx + pageSize ? 'study-dot--cur' : ''
+  }
 
   return (
     <div className="page-shell gap-4">
@@ -696,7 +702,7 @@ export default function QuizPage() {
             {quizQuestions.map((item, index) => (
               <i
                 key={item.id}
-                className={`study-dot ${index < currentIdx ? 'study-dot--done' : index === currentIdx ? 'study-dot--cur' : ''}`}
+                className={`study-dot ${dotClass(item, index)}`}
               />
             ))}
           </div>
@@ -740,7 +746,7 @@ export default function QuizPage() {
               return (
                 <article key={pageQuestion.id} className="border-t-2 border-blue-100 pt-5">
                   <div className="mb-2 flex items-center gap-2">
-                    <span className="text-base font-extrabold text-violet-700"><T id="quiz.exam.question" values={{ number: currentIdx + index + 1 }} /></span>
+                    <span className="study-qnum"><T id="quiz.exam.question" values={{ number: currentIdx + index + 1 }} /></span>
                     {isAnswered && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">
                         <CheckCircle2 className="h-3.5 w-3.5" />
@@ -754,7 +760,7 @@ export default function QuizPage() {
                     </div>
                   )}
                   <div className="mb-4">
-                    <QuestionText text={pageQuestion.text} as="p" className="sm:!text-2xl" />
+                    <QuestionText text={pageQuestion.text} as="p" />
                   </div>
 
                   {pageQuestion.image && (

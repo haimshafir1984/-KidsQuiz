@@ -3,6 +3,7 @@ import { Check, Copy, Link2, Plus, Save, Trash2, X } from 'lucide-react'
 import { SELF_CHECK_ENABLED } from '../../../utils/questionAnswers'
 import { placeKey } from '../../../utils/placements'
 import PlacePicker from './PlacePicker'
+import { GENERAL_EXAM_SUBJECT } from '../../../data/learningTracks'
 import { CHOICE_TYPES, MAX_OPTIONS, OPTION_LETTERS, buildQuestion, markCorrect } from './questionDraft'
 import { describePlace } from './treeModel'
 
@@ -65,13 +66,17 @@ function PlacesSection({ draft, groups, onChange }) {
               </button>
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-3 text-sm">
-              <div className="inline-flex overflow-hidden rounded-full border border-violet-200 bg-white" role="group" aria-label="סוג פעילות">
-                {[['practice', 'תרגול'], ['exam', 'מבחן']].map(([value, text]) => (
-                  <button key={value} type="button" aria-pressed={place.activityType === value} onClick={() => update(index, { activityType: value })} className={`px-3 py-1 font-bold ${place.activityType === value ? 'bg-violet-600 text-white' : 'text-slate-600'}`}>
-                    {text}
-                  </button>
-                ))}
-              </div>
+              {place.subject === GENERAL_EXAM_SUBJECT ? (
+                <span className="font-bold text-amber-800">מבחן</span>
+              ) : (
+                <div className="inline-flex overflow-hidden rounded-full border border-violet-200 bg-white" role="group" aria-label="סוג פעילות">
+                  {[['practice', 'תרגול'], ['exam', 'מבחן']].map(([value, text]) => (
+                    <button key={value} type="button" aria-pressed={place.activityType === value} onClick={() => update(index, { activityType: value })} className={`px-3 py-1 font-bold ${place.activityType === value ? 'bg-violet-600 text-white' : 'text-slate-600'}`}>
+                      {text}
+                    </button>
+                  ))}
+                </div>
+              )}
               <label className="flex items-center gap-2 font-semibold text-slate-700">
                 מיקום
                 <input type="number" min="1" value={place.requestedIndex} onChange={event => update(index, { requestedIndex: event.target.value })} placeholder={draft.original.id ? 'ללא שינוי' : 'בסוף'} className="w-28 rounded-lg border border-slate-300 bg-white px-2 py-1" />

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, FolderInput, Link2, Pencil, Trash2 } from 'lucide-react'
 import { placeKey } from '../../../utils/placements'
+import { GENERAL_EXAM_SUBJECT } from '../../../data/learningTracks'
 import { describePlace } from './treeModel'
 
 const TYPE_LABELS = {
@@ -78,7 +79,8 @@ export default function QuestionList({ entries, showPath, order, selectedIds, on
                     <button
                       type="button"
                       onClick={() => onToggleActivity(entry)}
-                      title={`לחיצה משנה ל${activityLabel(place.activityType === 'exam' ? 'practice' : 'exam')}`}
+                      disabled={place.subject === GENERAL_EXAM_SUBJECT}
+                      title={place.subject === GENERAL_EXAM_SUBJECT ? 'שאלה של המבחן המסכם' : `לחיצה משנה ל${activityLabel(place.activityType === 'exam' ? 'practice' : 'exam')}`}
                       className={`rounded-full border px-2.5 py-1 ${place.activityType === 'exam' ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-blue-200 bg-blue-50 text-blue-800'}`}
                     >
                       {activityLabel(place.activityType)}

@@ -4,6 +4,8 @@
 // שאלה במקום אחד נשמרת כמו תמיד (grade, subject, level, activityType, position), בלי שדה placements.
 // שאלה בכמה מקומות: placements הוא הרשימה המלאה, והמקום הראשון משוכפל לשדות הרגילים.
 
+import { GENERAL_EXAM_SUBJECT } from '../data/learningTracks.js'
+
 const PLACE_FIELDS = ['grade', 'subject', 'level', 'activityType', 'position']
 
 export function normalizePlacement(place) {
@@ -11,7 +13,8 @@ export function normalizePlacement(place) {
     grade: place.grade,
     subject: place.subject,
     level: place.level || null,
-    activityType: place.activityType || 'practice',
+    // מקום ב"מבחן כללי" הוא תמיד מבחן
+    activityType: place.subject === GENERAL_EXAM_SUBJECT ? 'exam' : place.activityType || 'practice',
     position: Number.isFinite(place.position) && place.position > 0 ? place.position : null,
   }
 }
@@ -120,7 +123,9 @@ export function movePlacement(questions, id, fromKey, target) {
   const current = question && findPlacement(question, fromKey)
   if (!current || placeKey(target) === fromKey) return questions
   if (findPlacement(question, placeKey(target))) return removeFromPlace(questions, id, fromKey)
-  const place = { grade: target.grade, subject: target.subject, level: target.level || null, activityType: current.activityType }
+  // מי שעוברת מהמבחן לנושא חוזרת לתרגול, אחרת לא הייתה מופיעה שם בתרגול
+  const activityType = current.subject === GENERAL_EXAM_SUBJECT ? 'practice' : current.activityType
+  const place = normalizePlacement({ grade: target.grade, subject: target.subject, level: target.level, activityType })
   place.position = nextPosition(questions, place, id)
   return replaceQuestion(questions, id, item => replacePlace(item, fromKey, place))
 }
@@ -128,7 +133,7 @@ export function movePlacement(questions, id, fromKey, target) {
 export function setPlacementActivity(questions, id, key, activityType) {
   const question = questions.find(item => item.id === id)
   const current = question && findPlacement(question, key)
-  if (!current || current.activityType === activityType) return questions
+  if (!current || current.activityType === activityType || current.subject === GENERAL_EXAM_SUBJECT) return questions
   const place = { ...current, activityType }
   place.position = nextPosition(questions, place, id)
   return replaceQuestion(questions, id, item => replacePlace(item, key, place))

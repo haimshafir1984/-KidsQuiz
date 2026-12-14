@@ -10,7 +10,7 @@ import {
   renameSubtopicPlaces, renameTopicPlaces,
 } from './placements'
 
-const HOLLAND_SUBJECT = 'שאלון הולנד'
+export const HOLLAND_SUBJECT = 'שאלון הולנד'
 // נושאים מיוחדים של המערכת: אי אפשר ליצור, לשנות או להוסיף להם שאלות
 export const SYSTEM_SUBJECTS = new Set([GENERAL_EXAM_SUBJECT, HOLLAND_SUBJECT])
 const NAME_LIMIT = 100

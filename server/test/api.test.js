@@ -1224,12 +1224,13 @@ describe('הגדרות האתר ותיקוני תוכן', () => {
   })
 
   test('כל סבבי התיקונים האמיתיים רצים לפי הסדר, פעם אחת', async () => {
-    const [first, second, third, fourth] = await applyAllContentPatches(pool)
+    const [first, second, third, fourth, fifth] = await applyAllContentPatches(pool)
     assert.ok(first.expected > 300)
     assert.equal(second.expected, 13)
     assert.equal(third.expected, 18)
     assert.equal(fourth.expected, 4)
-    assert.deepEqual(await applyAllContentPatches(pool), [null, null, null, null])
+    assert.equal(fifth.expected, 102)
+    assert.deepEqual(await applyAllContentPatches(pool), [null, null, null, null, null])
   })
 })
 

@@ -131,7 +131,7 @@ export default function SubjectSelectPage() {
 
   // פרק הריאיון: רק בהכנה לסמינר, אחרי קבוצת האינטליגנציה הכללית ולפני "נושאים נוספים"
   const interviewAfter = selectedGrade === 'grade-8' && interview?.visible
-    ? groupedTracks.filter(group => group.key !== 'more').at(-1)?.key
+    ? groupedTracks.filter(group => group.key !== 'more' && group.key !== 'exam').at(-1)?.key
     : null
 
   const interviewSection = (

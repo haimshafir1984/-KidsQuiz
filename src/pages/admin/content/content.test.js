@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import seedQuestions from '../../../data/seedQuestions'
 import { ensureQuestionPositions } from '../../../context/appHelpers'
-import { addPlacements, upsertQuestion } from '../../../utils/placements'
+import { addPlacements, movePlacement, placeKey, upsertQuestion } from '../../../utils/placements'
 import { buildQuestion, copyDraft, draftFromQuestion, markCorrect, newDraft } from './questionDraft'
 import { assignableGroups, buildTree, entriesAt, filterEntries, leafPlace, resolveNode, sortEntries } from './treeModel'
 
@@ -72,9 +72,9 @@ describe('עץ התוכן', () => {
     expect(topic.subtopics.map(item => [item.label, item.count])).toEqual([['ללא תת-נושא', 1], ['ברכות', 2], ['תפילה', 1]])
   })
 
-  test('נושא מערכת ריק לא מוצג ולא ניתן לשיוך', () => {
-    expect(tree.grades[0].topics.map(item => item.subject)).toEqual(['דינים', 'שבת'])
-    expect(assignableGroups(tree)[0].topics.flatMap(item => item.places.map(place => place.label))).toEqual(['ברכות', 'תפילה', 'שבת'])
+  test('המבחן המסכם מוצג אחרון וניתן לשיוך גם כשהוא ריק', () => {
+    expect(tree.grades[0].topics.map(item => item.subject)).toEqual(['דינים', 'שבת', 'מבחן כללי'])
+    expect(assignableGroups(tree)[0].topics.flatMap(item => item.places.map(place => place.label))).toEqual(['ברכות', 'תפילה', 'שבת', 'מבחן כללי'])
   })
 
   test('כל שאלה נגישה מ"כל השאלות", והפעולות מתייחסות למקום חד-משמעי', () => {
@@ -102,5 +102,38 @@ describe('עץ התוכן', () => {
   test('סדר בתוך תת-נושא לפי המיקום', () => {
     const node = { grade: 'grade-8', subject: 'דינים', level: 'ברכות' }
     expect(sortEntries(tree, entriesAt(questions, node), node).map(entry => entry.question.id)).toEqual(['a', 'b'])
+  })
+})
+
+describe('מבחן כללי בניהול', () => {
+  const exam = { grade: 'grade-8', subject: 'מבחן כללי', level: null }
+
+  test('מופיע בעץ אחרי כל הנושאים, גם כשאין בו שאלות', () => {
+    const tree = buildTree(catalog, [q('a')])
+    expect(tree.grades[0].topics.map(topic => topic.subject)).toEqual(['דינים', 'שבת', 'מבחן כללי'])
+  })
+
+  test('אפשר להוסיף בו שאלה ולשייך אליו', () => {
+    const tree = buildTree(catalog, [])
+    expect(leafPlace(tree, { grade: 'grade-8', subject: 'מבחן כללי' })).toEqual(exam)
+    expect(assignableGroups(tree)[0].topics.at(-1)).toEqual({ subject: 'מבחן כללי', places: [{ ...exam, label: 'מבחן כללי' }] })
+  })
+
+  test('שיוך למבחן הוא תמיד כמבחן, והשאלה נשארת בתרגול בנושא שלה', () => {
+    const { questions } = addPlacements([q('a')], ['a'], [exam])
+    expect(questions[0].placements.map(place => [place.subject, place.activityType])).toEqual([['דינים', 'practice'], ['מבחן כללי', 'exam']])
+  })
+
+  test('שאלה חדשה במבחן נשמרת כמבחן', () => {
+    const draft = { ...newDraft([exam], 'open'), text: 'שאלה', answers: ['תשובה'] }
+    const built = buildQuestion(draft)
+    const saved = upsertQuestion([], built.question, built.places, () => 'n').questions[0]
+    expect(saved.activityType).toBe('exam')
+  })
+
+  test('העברה מהמבחן לנושא מחזירה לתרגול', () => {
+    const start = [q('a', { subject: 'מבחן כללי', level: undefined, activityType: 'exam' })]
+    const moved = movePlacement(start, 'a', placeKey(exam), { grade: 'grade-8', subject: 'שבת', level: null })
+    expect(moved[0]).toMatchObject({ subject: 'שבת', activityType: 'practice' })
   })
 })
