@@ -30,7 +30,7 @@ export async function findValidReset(db, token) {
 const escapeHtml = text => String(text).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
 
 function wrap(body) {
-  return `<div dir="rtl" style="font-family:Arial,sans-serif;font-size:17px;line-height:1.7;color:#0f172a;text-align:right">${body}</div>`
+  return `<div dir="rtl" style="font-family:Assistant,sans-serif;font-size:17px;line-height:1.7;color:#0f172a;text-align:right">${body}</div>`
 }
 
 export function buildResetMail({ firstName, username, link }) {

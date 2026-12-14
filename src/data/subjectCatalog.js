@@ -68,7 +68,7 @@ const BASE_SUBJECTS = {
     activities: ['practice'],
     tone: 'bg-sky-50 text-sky-600',
     hover: 'hover:border-sky-300',
-    emoji: '🙏',
+    emoji: '📖',
   },
   laws: {
     label: 'דינים',
@@ -263,7 +263,7 @@ const BASE_SUBJECTS = {
     activities: ['practice'],
     tone: 'bg-sky-50 text-sky-600',
     hover: 'hover:border-sky-300',
-    emoji: '🙏',
+    emoji: '📖',
   },
   generalIntelligenceNew: {
     label: GI_NEW_SUBJECT,

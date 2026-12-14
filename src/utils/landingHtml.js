@@ -6,8 +6,13 @@ import { SITE_NAME, SITE_URL } from '../data/seo.js'
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }
 const escapeHtml = value => String(value).replace(/[&<>"]/g, char => ESCAPES[char])
 
-const STYLE = `
-  body{margin:0;background:#f8fafc;color:#334155;font:18px/1.7 Assistant,"Segoe UI",Arial,sans-serif}
+// הגופן Assistant מוגש מהאתר עצמו (עמודי הנחיתה לא טוענים את ה-CSS של האפליקציה)
+const FONT_RANGES = { hebrew: 'U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F', latin: 'U+0000-00FF,U+2000-206F,U+20AC,U+2122' }
+export const LANDING_FONTS = Object.keys(FONT_RANGES).flatMap(subset => [400, 600, 700].map(weight => ({ subset, weight, file: `assistant-${subset}-${weight}-normal.woff2` })))
+const FONT_FACES = LANDING_FONTS.map(font => `\n  @font-face{font-family:Assistant;font-weight:${font.weight};font-display:swap;src:url(/fonts/${font.file}) format("woff2");unicode-range:${FONT_RANGES[font.subset]}}`).join('')
+
+const STYLE = `${FONT_FACES}
+  body{margin:0;background:#f8fafc;color:#334155;font:18px/1.7 Assistant,sans-serif}
   main{max-width:44rem;margin:0 auto;padding:1.5rem 1rem 3rem}
   h1,h2{color:#020617;line-height:1.3}
   a{color:#1d4ed8;font-weight:600}

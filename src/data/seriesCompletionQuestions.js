@@ -23,7 +23,7 @@ function panel(x, y, content) {
 }
 
 function questionMarkPanel() {
-  return `<text x="${PANEL_SIZE / 2}" y="${PANEL_SIZE / 2 + 10}" text-anchor="middle" font-size="42" font-family="Arial, sans-serif" fill="${STROKE}">?</text>`
+  return `<text x="${PANEL_SIZE / 2}" y="${PANEL_SIZE / 2 + 10}" text-anchor="middle" font-size="42" font-family="Assistant, sans-serif" fill="${STROKE}">?</text>`
 }
 
 function rotatePoint(cx, cy, x, y, angle) {
@@ -450,7 +450,7 @@ function bigBoardSvg(blocks) {
   }).join('')
   const frames = [0, 1, 2].flatMap(row => [0, 1, 2].map(col =>
     `<rect x="${margin + col * block}" y="${margin + row * block}" width="${block}" height="${block}" fill="none" stroke="${STROKE}" stroke-width="3" />`)).join('')
-  const mark = `<text x="${margin + block * 2.5}" y="${margin + block * 2.5 + 12}" text-anchor="middle" font-size="36" font-family="Arial, sans-serif" fill="${STROKE}">?</text>`
+  const mark = `<text x="${margin + block * 2.5}" y="${margin + block * 2.5 + 12}" text-anchor="middle" font-size="36" font-family="Assistant, sans-serif" fill="${STROKE}">?</text>`
   return svgDocument(size, size, `${content}${frames}${mark}`)
 }
 

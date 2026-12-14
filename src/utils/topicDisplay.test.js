@@ -15,6 +15,12 @@ describe('איחוד נושאים בתצוגה', () => {
     expect(displayTitle(GRADE, 'תנך חדש', 'מתי')).toBe('תנ"ך | מתי')
   })
 
+  test('השלמת סדרות מוצגת בשם השלמת צורות, בלי לשנות את שם הנושא בנתונים', () => {
+    expect(displaySubject(GRADE, 'השלמת סדרות')).toBe('השלמת צורות')
+    expect(displayTitle('grade-12', 'השלמת סדרות', null)).toBe('השלמת צורות')
+    expect(displaySubject(GRADE, 'מתמטיקה: סדרות מספרים')).toBe('מתמטיקה: סדרות מספרים')
+  })
+
   test('שאלות ישנות בלי תת-נושא מקבלות כותרת, בלי להתנגש בתת-נושא קיים', () => {
     expect(displayLevel(GRADE, 'תנ"ך', null)).toBe('שאלות כלליות נוספות')
     expect(displayLevel(GRADE, 'דינים', null)).toBe('שאלות כלליות')
@@ -53,8 +59,10 @@ describe('איחוד נושאים בתצוגה', () => {
     expect(groups[0].sections[0].items.map(card => card.title)).toEqual(
       ['תנ"ך', 'דינים', 'פרקי אבות', 'מעגל השנה', 'שבת', 'תפילה וברכות', 'אינטליגנציה יהודית'],
     )
-    expect(groups[1].sections.map(section => section.title)).toEqual(['שפה', 'מתמטיקה', null])
-    expect(groups[1].sections[1].items.map(card => card.title)).toEqual(['מתמטיקה: סדרות מספרים', 'מתמטיקה: שאלות מילוליות', 'השלמת סדרות'])
+    // אינטליגנציה כללית והשלמת צורות בראש הקבוצה, מעל שפה ומתמטיקה
+    expect(groups[1].sections.map(section => section.title)).toEqual([null, 'שפה', 'מתמטיקה'])
+    expect(groups[1].sections[0].items.map(card => card.title)).toEqual(['אינטליגנציה כללית', 'השלמת צורות'])
+    expect(groups[1].sections[2].items.map(card => card.title)).toEqual(['מתמטיקה: סדרות מספרים', 'מתמטיקה: שאלות מילוליות'])
     const cards = groups.flatMap(group => group.sections.flatMap(section => section.items))
     expect(new Set(cards.map(card => card.title)).size).toBe(cards.length)
     expect(cards.map(card => card.title)).toContain('נושא שנוסף בניהול')

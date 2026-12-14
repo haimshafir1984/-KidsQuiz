@@ -483,7 +483,7 @@ export const TEXTS = {
   'demo.profile.average': 'ממוצע',
   'demo.profile.activities': 'פעילויות',
   'demo.profile.saves': 'שמירות',
-  'demo.profile.row1': 'השלמת סדרות',
+  'demo.profile.row1': 'השלמת צורות',
   'demo.profile.row1text': 'נענו 7 מתוך 12',
   'demo.profile.continue': 'המשך',
   'demo.profile.row2': 'אוצר מילים',

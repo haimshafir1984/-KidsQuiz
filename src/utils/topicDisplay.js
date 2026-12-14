@@ -26,15 +26,19 @@ const JEWISH_ORDER = ['תנ"ך', 'דינים', 'פרקי אבות', 'מעגל ה
 // כותרות הקבוצות במסך הנושאים (גם במאגר הטקסטים הניתנים לעריכה)
 export const GROUP_TITLES = { exam: 'מבחן מסכם', jewish: 'יהדות', general: 'אינטליגנציה כללית', more: 'נושאים נוספים' }
 export const GENERAL_SECTIONS = [
+  // בלי כותרת משנה, ולכן ראשון: מתחת לכותרת הקבוצה ולא מתחת ל"מתמטיקה"
+  { key: 'general', title: null, names: ['אינטליגנציה כללית', 'השלמת צורות'] },
   { key: 'language', title: 'שפה', names: ['מילולי: אוצר מילים', 'מילולי: הבנת הנקרא', 'מילולי: השלמת משפטים', 'מילולי: הסקת מסקנות', 'אנגלית'] },
-  { key: 'math', title: 'מתמטיקה', names: ['מתמטיקה: סדרות מספרים', 'מתמטיקה: שאלות מילוליות', 'השלמת סדרות'] },
-  { key: 'general', title: null, names: ['אינטליגנציה כללית'] },
+  { key: 'math', title: 'מתמטיקה', names: ['מתמטיקה: סדרות מספרים', 'מתמטיקה: שאלות מילוליות'] },
 ]
+
+// שינוי שם לתצוגה בלבד: השאלות, התוצאות וההתקדמות נשארות בשם המקורי
+const DISPLAY_NAMES = { 'השלמת סדרות': 'השלמת צורות' }
 
 const isMergedGrade = grade => grade === MERGED_GRADE
 
 export function displaySubject(grade, subject) {
-  return (isMergedGrade(grade) && TOPIC_MERGES[subject]) || subject
+  return (isMergedGrade(grade) && TOPIC_MERGES[subject]) || DISPLAY_NAMES[subject] || subject
 }
 
 function otherLabel(primary) {
